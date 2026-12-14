@@ -138,6 +138,17 @@ export function Settings() {
             }}
           />
         </label>
+        <label>
+          World mode: 3D buildings drawn up to
+          <select
+            value={s.buildingDistance}
+            onChange={(e) => store.settings({ buildingDistance: e.target.value as S["buildingDistance"] })}
+          >
+            <option value="near">350 m (fastest)</option>
+            <option value="medium">700 m</option>
+            <option value="far">As far as the map loads</option>
+          </select>
+        </label>
         <Toggle k="lowQuality" label="Low quality" hint="no shadows, lower resolution: for older laptops" />
         <Toggle
           k="workerPhysics"

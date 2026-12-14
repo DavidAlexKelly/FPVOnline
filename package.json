@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "@fpvdronejs/core": "^1.1.0",
+    "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "maplibre-gl": "^5.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

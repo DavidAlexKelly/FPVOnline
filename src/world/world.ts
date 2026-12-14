@@ -3,6 +3,7 @@
  * and (optionally) the live wind from Open-Meteo.
  */
 import maplibregl from "maplibre-gl";
+import { convertFilter } from "@maplibre/maplibre-gl-style-spec";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { composeWorlds, createDrone, type Drone } from "@fpvdronejs/core";
 import {
@@ -105,9 +106,15 @@ export async function liveWind(lng: number, lat: number): Promise<WeatherOptions
 }
 
 /** The map, shown full screen. Created once and reused for picking and flying. */
-export function createWorldMap(container: HTMLElement, center: Place = featuredPlaces[0]!): maplibregl.Map {
+export function createWorldMap(
+  container: HTMLElement,
+  center: Place = featuredPlaces[0]!,
+  options: { lowQuality?: boolean } = {},
+): maplibregl.Map {
   const map = new maplibregl.Map({
     container,
+    // Full Retina resolution costs 4× the pixels: cap it (the FPV picture is soft anyway).
+    pixelRatio: Math.min(devicePixelRatio, options.lowQuality ? 1 : 1.5),
     style: STYLE_URL,
     center: [center.lng, center.lat],
     zoom: 13,
@@ -145,6 +152,56 @@ function buildingLayers(map: maplibregl.Map): string[] {
   return (map.getStyle()?.layers ?? []).filter((l) => l.type === "fill-extrusion").map((l) => l.id);
 }
 
+/**
+ * Draw 3D buildings only within `radius` metres of a point, and hide labels while flying: the two biggest costs
+ * when skimming a city at low altitude (labels are re-placed every frame as the camera moves). Returns an update
+ * function to call with the drone's position, and a restore function.
+ */
+export function lightenMap(map: maplibregl.Map, radius: number | null) {
+  const layers = map.getStyle()?.layers ?? [];
+  const extrusions = layers
+    .filter((l) => l.type === "fill-extrusion")
+    .map((l) => {
+      const filter = map.getFilter(l.id);
+      // Styles may use legacy filter syntax, which can't be mixed with expressions: convert it first.
+      return { id: l.id, filter, expression: filter ? (convertFilter(filter) as unknown[]) : null };
+    });
+  const symbols = layers
+    .filter((l) => l.type === "symbol" && map.getLayoutProperty(l.id, "visibility") !== "none")
+    .map((l) => l.id);
+  for (const id of symbols) map.setLayoutProperty(id, "visibility", "none");
+  let centre: [number, number] | null = null;
+  let supported = radius !== null;
+  const update = (lng: number, lat: number) => {
+    if (!supported || radius === null) return;
+    // Re-filter only after moving a quarter of the radius (re-filtering re-lays out the building tiles).
+    if (centre) {
+      const dx = (lng - centre[0]) * 111_320 * Math.cos((lat * Math.PI) / 180);
+      const dy = (lat - centre[1]) * 110_540;
+      if (Math.hypot(dx, dy) < radius / 4) return;
+    }
+    centre = [lng, lat];
+    const near = ["<", ["distance", { type: "Point", coordinates: centre }], radius];
+    try {
+      for (const e of extrusions)
+        map.setFilter(e.id, (e.expression ? ["all", e.expression, near] : near) as maplibregl.FilterSpecification);
+    } catch (err) {
+      // An older map library without the `distance` expression: draw everything.
+      console.warn("Building distance filter unsupported", err);
+      supported = false;
+      for (const e of extrusions) map.setFilter(e.id, e.filter ?? null);
+    }
+  };
+  const restore = () => {
+    for (const e of extrusions) if (map.getLayer(e.id)) map.setFilter(e.id, e.filter ?? null);
+    for (const id of symbols) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  };
+  return { update, restore };
+}
+
+/** Building draw distance choices (metres; null = everything the map loads). */
+export const buildingDistances = { near: 350, medium: 700, far: null } as const;
+
 export interface WorldFlight {
   drone: Drone;
   flight: MapFlight;
@@ -180,6 +237,8 @@ export async function flyAt(
   });
   const solid: FeatureColliders = featureColliders(map as unknown as FeatureMap, frame, drone, {
     layers: buildingLayers(map),
+    // Only nearby buildings need to be solid.
+    radius: 400,
     ground: (x, y) => terrain.groundHeight(x, y) ?? ground,
   });
   const solidWorld = composeWorlds(terrain, solid.world);
@@ -191,6 +250,8 @@ export async function flyAt(
     : solidWorld;
   drone.reset({ position: [0, 0, ground + 0.5] });
 
+  const lighter = lightenMap(map, buildingDistances[settings.buildingDistance]);
+  lighter.update(place.lng, place.lat);
   const layer: ThreeLayer = createThreeLayer({ drone, frame, droneScale: 1.5 });
   map.addLayer(layer);
   const views = ["fpv", "chase", "los"] as const;
@@ -213,6 +274,8 @@ export async function flyAt(
       if (r && !resetWas) drone.reset();
       resetWas = r;
       flight.update();
+      const [lng, lat] = flight.geoPosition();
+      lighter.update(lng, lat);
       layer.setDroneVisible(flight.view !== "fpv");
       audio.update();
       if (settings.osd) osd.update(drone.state, {});
@@ -225,6 +288,7 @@ export async function flyAt(
     },
     dispose() {
       flight.detach();
+      lighter.restore();
       solid.dispose();
       if (map.getLayer(layer.id)) map.removeLayer(layer.id);
       osd.dispose();

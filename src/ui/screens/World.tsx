@@ -22,7 +22,7 @@ export function World() {
     if (!mapEl.current) return;
     let m: maplibregl.Map;
     try {
-      m = createWorldMap(mapEl.current);
+      m = createWorldMap(mapEl.current, undefined, { lowQuality: store.get().settings.lowQuality });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       return;
