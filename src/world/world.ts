@@ -4,6 +4,7 @@
  */
 import maplibregl from "maplibre-gl";
 import { convertFilter } from "@maplibre/maplibre-gl-style-spec";
+import { createRoofPainter, ROOFS_LAYER, ROOFS_SOURCE } from "./roofs";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { composeWorlds, createDrone, type Drone } from "@fpvdronejs/core";
 import {
@@ -41,27 +42,21 @@ export const mapLooks: { id: MapLook; label: string }[] = [
 
 const OPENFREEMAP = "https://tiles.openfreemap.org";
 
-/** Satellite imagery with OpenFreeMap buildings extruded over it (and road and place names, faintly). */
+/** Satellite imagery with OpenFreeMap buildings extruded over it (roofs coloured from the imagery) and place names. */
 function satelliteStyle(): maplibregl.StyleSpecification {
-  const imagery = MAPTILER_KEY
-    ? {
-        tiles: [`https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`],
-        attribution: "© MapTiler © Maxar",
-      }
-    : {
-        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-        attribution: "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community",
-      };
+  const imagery = satelliteImagery();
   return {
     version: 8,
     glyphs: `${OPENFREEMAP}/fonts/{fontstack}/{range}.pbf`,
     sources: {
-      imagery: { type: "raster", tileSize: 256, maxzoom: 19, ...imagery },
+      imagery: { type: "raster", maxzoom: 19, ...imagery },
       openmaptiles: { type: "vector", url: `${OPENFREEMAP}/planet`, attribution: "© OpenStreetMap contributors" },
+      [ROOFS_SOURCE]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     },
     layers: [
       { id: "imagery", type: "raster", source: "imagery" },
       {
+        // Plain buildings: shown until roof colours are ready, then kept (invisible) for collisions.
         id: "building-3d",
         type: "fill-extrusion",
         source: "openmaptiles",
@@ -76,6 +71,18 @@ function satelliteStyle(): maplibregl.StyleSpecification {
         },
       },
       {
+        id: ROOFS_LAYER,
+        type: "fill-extrusion",
+        source: ROOFS_SOURCE,
+        minzoom: 14,
+        paint: {
+          "fill-extrusion-color": ["get", "roof"],
+          "fill-extrusion-height": ["get", "render_height"],
+          "fill-extrusion-base": ["get", "render_min_height"],
+          "fill-extrusion-opacity": 1,
+        },
+      },
+      {
         id: "place-labels",
         type: "symbol",
         source: "openmaptiles",
@@ -85,6 +92,20 @@ function satelliteStyle(): maplibregl.StyleSpecification {
       },
     ],
   };
+}
+
+function satelliteImagery(): { tiles: string[]; attribution: string; tileSize: number } {
+  return MAPTILER_KEY
+    ? {
+        tileSize: 512,
+        tiles: [`https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`],
+        attribution: "© MapTiler © Maxar",
+      }
+    : {
+        tileSize: 256,
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        attribution: "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+      };
 }
 
 export function styleFor(look: MapLook): string | maplibregl.StyleSpecification {
@@ -210,12 +231,17 @@ export function createWorldMap(
       "sky-horizon-blend": 0.6,
     });
   });
+  // Roof colours from the imagery (does nothing on the other looks).
+  createRoofPainter(map, satelliteImagery().tiles[0]!);
   return map;
 }
 
 /** Style layers that hold 3D buildings, if the style has any. */
 function buildingLayers(map: maplibregl.Map): string[] {
-  return (map.getStyle()?.layers ?? []).filter((l) => l.type === "fill-extrusion").map((l) => l.id);
+  // The coloured roofs are a copy of the same buildings: collide with the originals only.
+  return (map.getStyle()?.layers ?? [])
+    .filter((l) => l.type === "fill-extrusion" && l.id !== ROOFS_LAYER)
+    .map((l) => l.id);
 }
 
 /**

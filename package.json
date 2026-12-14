@@ -27,6 +27,7 @@
     "@cloudflare/workers-types": "^5.20261101.0",
     "@eslint/js": "^9.0.0",
     "@playwright/test": "^1.50.0",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^22.10.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
