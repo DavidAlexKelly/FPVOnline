@@ -56,7 +56,7 @@ function satelliteStyle(): maplibregl.StyleSpecification {
     layers: [
       { id: "imagery", type: "raster", source: "imagery" },
       {
-        // Plain buildings: shown until roof colours are ready, then kept (invisible) for collisions.
+        // Plain buildings (walls, and roofs until their colour is known); also what collisions use.
         id: "building-3d",
         type: "fill-extrusion",
         source: "openmaptiles",
@@ -77,9 +77,10 @@ function satelliteStyle(): maplibregl.StyleSpecification {
         minzoom: 14,
         paint: {
           "fill-extrusion-color": ["get", "roof"],
-          "fill-extrusion-height": ["get", "render_height"],
-          "fill-extrusion-base": ["get", "render_min_height"],
+          "fill-extrusion-height": ["get", "top"],
+          "fill-extrusion-base": ["get", "base"],
           "fill-extrusion-opacity": 1,
+          "fill-extrusion-vertical-gradient": false,
         },
       },
       {

@@ -4,8 +4,8 @@
  * tiles, white flat tops. The work happens only when the view has moved somewhere new (a few tiles fetched and a
  * few thousand pixels read), never per frame.
  *
- * The coloured buildings are a GeoJSON layer (`roofs-3d`) drawn instead of the plain vector buildings, which stay
- * loaded (invisible) so collisions and labels keep working.
+ * The colours go on a thin roof cap (a GeoJSON layer, `roofs-3d`) laid on top of the plain buildings, so every
+ * building is always drawn (walls in the plain colour) even before or without its roof colour.
  */
 import type maplibregl from "maplibre-gl";
 import type { Feature, Geometry } from "geojson";
@@ -17,7 +17,9 @@ const BUILDINGS_LAYER = "building-3d";
 /** Sample imagery at this zoom (about 1 m per pixel at UK latitudes). */
 const ZOOM = 17;
 /** Most buildings coloured at once, nearest first. */
-const MAX_BUILDINGS = 4000;
+const MAX_BUILDINGS = 8000;
+/** Roof cap thickness, metres. */
+const CAP = 0.25;
 /** Colour buildings within this distance of the view's centre, metres. */
 const RADIUS = 900;
 
@@ -139,10 +141,15 @@ export function createRoofPainter(
     const kx = 111_320 * Math.cos(at[1] * DEG);
     const ky = 110_540;
     const near: { f: (typeof features)[number]; c: [number, number]; d: number }[] = [];
+    // The same building comes back from several tiles (neighbours, parent zoom levels): keep one of each piece.
+    const seen = new Set<string>();
     for (const f of features) {
       if (f.properties?.hide_3d === true) continue;
       const c = centreOf(f.geometry);
       if (!c) continue;
+      const key = `${c[0].toFixed(5)},${c[1].toFixed(5)},${String(f.properties?.render_height ?? "")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const d = Math.hypot((c[0] - at[0]) * kx, (c[1] - at[1]) * ky);
       if (d <= RADIUS) near.push({ f, c, d });
     }
@@ -162,22 +169,18 @@ export function createRoofPainter(
         const pixels = await tile(x, y);
         for (const n of list) {
           const t = tileFor(n.c[0], n.c[1], ZOOM);
+          const top = Number(n.f.properties?.render_height ?? 6);
           out.push({
             type: "Feature",
             geometry: n.f.geometry,
-            properties: {
-              roof: roofColour(pixels, t.px, t.py),
-              render_height: n.f.properties?.render_height ?? 6,
-              render_min_height: n.f.properties?.render_min_height ?? 0,
-            },
+            // A thin cap sitting just on the roof (above the plain building, so they never fight for the same pixels).
+            properties: { roof: roofColour(pixels, t.px, t.py), base: top, top: top + CAP },
           });
         }
       }),
     );
     if (disposed || !map.getSource(ROOFS_SOURCE)) return;
     source.setData({ type: "FeatureCollection", features: out });
-    // The plain buildings stay loaded (for collisions) but stop drawing once coloured ones are there.
-    if (out.length && map.getLayer(BUILDINGS_LAYER)) map.setPaintProperty(BUILDINGS_LAYER, "fill-extrusion-opacity", 0);
   }
 
   const refresh = (force = false) => {
