@@ -584,8 +584,9 @@ table.board {
   position: fixed;
   inset: 0;
 }
-.world-map,
-.world-host {
+/* Higher specificity than MapLibre's own .maplibregl-map { position: relative }, which would collapse the map. */
+.world .world-map,
+.world .world-host {
   position: absolute;
   inset: 0;
 }

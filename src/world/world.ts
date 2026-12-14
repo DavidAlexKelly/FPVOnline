@@ -23,8 +23,31 @@ import type { Settings } from "../app/store";
 import { createPilotInput, type PilotInput } from "../game/input";
 import { GAME_EFFECTS } from "../game/effects";
 
-/** Map data: OpenFreeMap's vector style (with 3D buildings) and AWS Terrain Tiles. Override with env vars. */
-export const STYLE_URL = import.meta.env.VITE_MAP_STYLE ?? "https://tiles.openfreemap.org/styles/liberty";
+/**
+ * Map data, all free without an account: OpenFreeMap's vector style (with 3D buildings) and AWS Terrain Tiles.
+ * Set VITE_MAPTILER_KEY to use MapTiler instead (free tier, needs a key), or VITE_MAP_STYLE for any MapLibre style.
+ */
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY;
+export const STYLE_URL =
+  import.meta.env.VITE_MAP_STYLE ??
+  (MAPTILER_KEY
+    ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`
+    : "https://tiles.openfreemap.org/styles/liberty");
+
+/** Used if the main style can't be loaded: plain OpenStreetMap tiles (no 3D buildings). */
+const FALLBACK_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: "© OpenStreetMap contributors",
+    },
+  },
+  layers: [{ id: "osm", type: "raster", source: "osm" }],
+};
 export const DEM_URL =
   import.meta.env.VITE_DEM_TILES ?? "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 
@@ -92,7 +115,17 @@ export function createWorldMap(container: HTMLElement, center: Place = featuredP
     maxPitch: 85,
     attributionControl: { compact: true },
   });
+  // If the vector style fails before it ever loads (blocked or down), fall back to raster tiles.
+  let styled = false;
+  const fallback = (e: { error?: { message?: string } }) => {
+    if (styled || !/style|Failed to fetch|AJAX/i.test(e.error?.message ?? "")) return;
+    styled = true;
+    console.warn("Map style unavailable, using OpenStreetMap raster tiles:", e.error?.message);
+    map.setStyle(FALLBACK_STYLE);
+  };
+  map.on("error", fallback);
   map.on("style.load", () => {
+    styled = true;
     if (!map.getSource("dem")) {
       map.addSource("dem", { type: "raster-dem", tiles: [DEM_URL], tileSize: 256, maxzoom: 15, encoding: "terrarium" });
     }
