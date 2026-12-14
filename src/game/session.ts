@@ -27,7 +27,7 @@ import { buildMapScene, type MapScene } from "../maps/scene";
 import type { Settings } from "../app/store";
 import { createPilotInput, type PilotInput } from "./input";
 import { connectDrone, type RemoteDrone } from "@fpvdronejs/core/worker";
-import type { DroneEvents, InputFrame } from "@fpvdronejs/core";
+import type { DroneEvents, DroneModel, InputFrame, Quat, Vec3 } from "@fpvdronejs/core";
 import type { PhysicsInit } from "./physics.worker";
 import { cue } from "./cues";
 
@@ -57,7 +57,36 @@ export interface SessionOptions {
 
 export type FrameHook = (dt: number, now: number) => void;
 
-export class Session {
+/** A drone-shaped mesh placed from poses (ghosts, bots). */
+export interface Puppet {
+  setPose(pose: { position: Readonly<Vec3>; quaternion: Readonly<Quat> } | null): void;
+  dispose(): void;
+}
+
+/** What race and bot modes need from wherever they run (the 3D maps or the real-world map). */
+export interface RaceHost {
+  readonly drone: Drone;
+  paused: boolean;
+  addFrameHook(hook: FrameHook): () => void;
+  setActiveGate(index: number): void;
+  flash(text: string, seconds?: number): void;
+  osdExtras: () => OsdExtras;
+  puppet(model: DroneModel, look: { color: number; opacity?: number }): Puppet;
+}
+
+/** What the flight view drives. */
+export interface FlightSession extends RaceHost {
+  view: ViewName;
+  readonly course?: Course;
+  readonly pilot: PilotInput | null;
+  start(): void;
+  dispose(): void;
+  cycleView(): void;
+  setView(view: ViewName): void;
+  timeScale: number;
+}
+
+export class Session implements FlightSession {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(100, 1, 0.01, 6000);
@@ -227,6 +256,24 @@ export class Session {
     this.mapWorld = buildMapWorld(this.layout, { ...(this.course ? { course: this.course } : {}), wind });
     this.drone.world = this.mapWorld.world;
     void this.remote?.command("setWind", wind);
+  }
+
+  setActiveGate(index: number) {
+    this.map.setActiveGate(index);
+  }
+
+  puppet(model: DroneModel, look: { color: number; opacity?: number }): Puppet {
+    const mesh = createModelMesh(model, look);
+    mesh.traverse((o) => (o.castShadow = look.opacity === undefined));
+    mesh.visible = false;
+    this.scene.add(mesh);
+    return {
+      setPose(pose) {
+        mesh.visible = !!pose;
+        if (pose) applyDroneState(mesh, pose as { position: Vec3; quaternion: Quat });
+      },
+      dispose: () => mesh.removeFromParent(),
+    };
   }
 
   flash(text: string, seconds = 2) {

@@ -221,21 +221,29 @@ export function createWorldMap(
   map.on("error", fallback);
   map.on("style.load", () => {
     styled = true;
-    if (!map.getSource("dem")) {
-      map.addSource("dem", { type: "raster-dem", tiles: [DEM_URL], tileSize: 256, maxzoom: 15, encoding: "terrarium" });
-    }
-    map.setTerrain({ source: "dem", exaggeration: 1 });
-    map.setSky?.({
-      "sky-color": "#88b7e8",
-      "horizon-color": "#d6e6f5",
-      "fog-color": "#d6e6f5",
-      "sky-horizon-blend": 0.6,
-    });
+    enableTerrain(map);
   });
   // Roof colours from the imagery (does nothing on the other looks).
   createRoofPainter(map, satelliteImagery().tiles[0]!);
   return map;
 }
+
+/** Real terrain (and a sky) on a map: call after each style load. */
+export function enableTerrain(map: maplibregl.Map) {
+  if (!map.getSource("dem")) {
+    map.addSource("dem", { type: "raster-dem", tiles: [DEM_URL], tileSize: 256, maxzoom: 15, encoding: "terrarium" });
+  }
+  map.setTerrain({ source: "dem", exaggeration: 1 });
+  map.setSky?.({
+    "sky-color": "#88b7e8",
+    "horizon-color": "#d6e6f5",
+    "fog-color": "#d6e6f5",
+    "sky-horizon-blend": 0.6,
+  });
+}
+
+/** Roof colours for any satellite map. */
+export const paintRoofs = (map: maplibregl.Map) => createRoofPainter(map, satelliteImagery().tiles[0]!);
 
 /** Style layers that hold 3D buildings, if the style has any. */
 function buildingLayers(map: maplibregl.Map): string[] {

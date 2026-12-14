@@ -652,3 +652,222 @@ table.board {
   color: #160b05;
   font-weight: 600;
 }
+
+.game-map {
+  position: absolute;
+  inset: 0;
+}
+.flight .game-map.maplibregl-map {
+  position: absolute;
+}
+
+/* ---- tracks ---- */
+.tabs .spacer,
+.editor-top .spacer {
+  flex: 1;
+}
+.track-card {
+  padding: 0 0 12px;
+  overflow: hidden;
+}
+.track-card img,
+.track-card .thumb-empty {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  margin-bottom: 6px;
+}
+.track-card > :not(img):not(.thumb-empty) {
+  padding: 0 12px;
+}
+.thumb-empty {
+  background: linear-gradient(135deg, #20262e, #151a20);
+}
+.track-page {
+  display: grid;
+  grid-template-columns: minmax(240px, 420px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.track-page > section:last-child:nth-child(3) {
+  grid-column: 2;
+}
+.track-thumb {
+  width: 100%;
+  border-radius: 14px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---- editor ---- */
+.editor {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 150px 1fr 300px;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "top top top"
+    "tools view panel"
+    "gates gates gates";
+  background: var(--bg);
+}
+.editor-top {
+  grid-area: top;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.editor-top .name {
+  font-size: 17px;
+  font-weight: 600;
+  width: 260px;
+}
+.editor-top .back {
+  width: 36px;
+  height: 36px;
+}
+.save-state {
+  font-size: 12px;
+}
+.editor-tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.editor-tools button,
+.editor-tools select {
+  width: 100%;
+  padding: 7px 8px;
+  font-size: 14px;
+  text-align: left;
+}
+.editor-tools .group {
+  margin-top: 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.editor-tools .check.small {
+  font-size: 13px;
+  margin: 2px 0;
+}
+.editor-view {
+  grid-area: view;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.editor-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.editor-view .editor-map.maplibregl-map,
+.editor-view .editor-map {
+  position: absolute;
+  inset: 0;
+}
+.editor-panel {
+  grid-area: panel;
+  padding: 10px 14px;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+}
+.editor-panel h3 {
+  margin: 8px 0;
+}
+.editor-panel section + section {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 6px;
+}
+.issues {
+  padding-left: 16px;
+  margin: 0;
+}
+.issues li.error button {
+  color: var(--bad);
+}
+.issues li.warning button {
+  color: #ffc53d;
+}
+.editor-gates {
+  grid-area: gates;
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+  align-items: center;
+}
+.chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  min-width: 44px;
+  white-space: nowrap;
+}
+.chip.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chip.bad {
+  border-color: var(--bad);
+}
+.touch-only {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch-only {
+    display: flex;
+  }
+}
+.tutorial {
+  position: absolute;
+  left: 170px;
+  bottom: 70px;
+  max-width: 380px;
+  z-index: 5;
+}
+.shortcuts table td {
+  padding: 3px 10px;
+  text-align: left;
+}
+kbd {
+  font-family: ui-monospace, Menlo, monospace;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .editor {
+    grid-template-columns: 110px 1fr;
+    grid-template-areas:
+      "top top"
+      "tools view"
+      "panel panel"
+      "gates gates";
+    grid-template-rows: auto 1fr 30vh auto;
+  }
+  .editor-panel {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .track-page {
+    grid-template-columns: 1fr;
+  }
+}

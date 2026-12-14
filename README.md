@@ -6,15 +6,17 @@ Built on [@fpvdronejs/core](https://www.npmjs.com/package/@fpvdronejs/core) (the
 
 ## What's in it
 
-| Mode              | What you do                                                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Free flight**   | The Field (an open park) and The Yard (an industrial bando, container canyon and crane). Spawn points, turtle mode, optional live wind.                    |
-| **Race**          | Time trials with a countdown, splits and penalties; race your best ghost or anyone's from the leaderboard; race 1–8 bots of chosen skill.                  |
-| **Flight school** | Four stages, 12 challenges: velocity mode → altitude hold → angle → acro (hover, orbit, split-S, power loop, graduation lap), with stars and unlocks.      |
-| **World**         | Search a place or click the map, then fly over the real terrain with solid 3D buildings and the live wind (Open-Meteo).                                    |
-| **Leaderboards**  | Per course and drone class; all-time, weekly and friends boards. Every run is re-flown on the server before it's accepted.                                 |
-| **Replays**       | Scrub, change speed, seven cameras (FPV, chase, follow, orbit, trackside, cinematic, line of sight), export a Betaflight blackbox log.                     |
-| **Your quad**     | Eight classes, a parts builder, Betaflight `diff all` import, camera angle and FOV, and "share my quad" links. **Tune lab** compares your tune with stock. |
+| Mode              | What you do                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Free flight**   | The Field (an open park) and The Yard (an industrial bando, container canyon and crane). Spawn points, turtle mode, optional live wind.                                                                                  |
+| **Race**          | Time trials with a countdown, splits and penalties; race your best ghost or anyone's from the leaderboard; race 1–8 bots of chosen skill.                                                                                |
+| **Flight school** | Four stages, 12 challenges: velocity mode → altitude hold → angle → acro (hover, orbit, split-S, power loop, graduation lap), with stars and unlocks.                                                                    |
+| **Track creator** | Build a course on The Field, The Yard, flat ground or any real place (up to 2 × 2 km): gates (square, round, flag, dive, ladder), obstacles, start pad, wind. Live checks, a bot test, test fly, then publish and share. |
+| **Community**     | Browse, like and race everyone's tracks (sort by new, popular or liked; filter by base or near you). Each published track gets its own leaderboard.                                                                      |
+| **World**         | Search a place or click the map, then fly over the real terrain with solid 3D buildings and the live wind (Open-Meteo).                                                                                                  |
+| **Leaderboards**  | Per course and drone class; all-time, weekly and friends boards. Every run is re-flown on the server before it's accepted.                                                                                               |
+| **Replays**       | Scrub, change speed, seven cameras (FPV, chase, follow, orbit, trackside, cinematic, line of sight), export a Betaflight blackbox log.                                                                                   |
+| **Your quad**     | Eight classes, a parts builder, Betaflight `diff all` import, camera angle and FOV, and "share my quad" links. **Tune lab** compares your tune with stock.                                                               |
 
 Also: radio setup with a live stick diagram and calibration, keyboard and touch controls, analog/digital video-link looks, FPV lens, goggles (WebXR), captions for sound cues, colour-blind-safe colours, physics in a worker, and anonymous usage counts (no personal data, can be turned off).
 
@@ -51,6 +53,11 @@ pnpm build && CHROME_PATH=/usr/bin/google-chrome pnpm e2e   # browser smoke test
 2. `pnpm db:migrate` and `pnpm server:deploy`. Note the Worker's URL. Re-flying a run takes 0.2–1 s of CPU, which needs the Workers Paid plan (the free plan allows 10 ms per request).
 3. Create a Pages project called `fpvonline` and build with `VITE_API_URL=<worker url> pnpm build`, or let `.github/workflows/deploy.yml` do it: add secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and variables `VITE_API_URL` and `CLOUDFLARE_ENABLED=true`.
 4. Set `APP_ORIGIN` in `server/wrangler.toml` to the Pages URL.
+5. Track creator storage: `npx wrangler r2 bucket create fpvonline-storage` (published real-world tracks keep their baked terrain and buildings there), and `npx wrangler secret put ADMIN_TOKEN --config server/wrangler.toml` to be able to hide tracks (`POST /api/admin/tracks/<id>/hide` with `Authorization: Bearer <token>`). Tracks hide themselves after 5 reports.
+
+**Until @fpvdronejs/core 1.2 is on npm** the app and Worker build against a sibling `../fpvjs` checkout (CI checks it out; `server/wrangler.toml` has an `[alias]` block). After publishing 1.2: bump the dependency to `^1.2.0`, delete the `[alias]` block and the fpvjs checkout steps in `.github/workflows/`.
+
+Physics version 2 (from fpvjs 1.2) means runs recorded on version 1 no longer verify; boards start fresh.
 
 ## Layout
 
@@ -59,12 +66,15 @@ src/
   maps/        map layouts as data (props, spawns, courses, wind) → physics world (layout.ts) and 3D scene (scene.ts)
   game/        Session (renderer, drone, controls, OSD, sound, cameras), modes (free, race, bots, training, replay), worker physics
   school/      flight-school challenges
+  tracks/      track format, validation, share codes, built-in tracks, drafts (IndexedDB), track → physics world
+  editor/      track editor: model (undo/redo), 3D and map views, real-world baking, bot test worker, templates
   world/       World mode on MapLibre
   online/      leaderboard client
   ui/          React screens
 server/        Cloudflare Worker + D1: run verification, boards, replays, usage counts
 tests/e2e/     Playwright smoke tests
 docs/plan.md   the plan this was built from
+docs/track-editor-plan.md  the track creator plan
 ```
 
 World mode's map needs no account. It opens on satellite imagery (Esri World Imagery, with OpenFreeMap's buildings extruded over it so they're 3D and solid); Streets and Light use OpenFreeMap's styles, falling back to OpenStreetMap raster tiles if they can't load. Set `VITE_MAPTILER_KEY` to use MapTiler's satellite and styles instead (free tier, needs a key), or `VITE_MAP_STYLE` to replace the Streets style.

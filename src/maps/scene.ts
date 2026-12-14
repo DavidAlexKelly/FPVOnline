@@ -242,6 +242,72 @@ function addProp(inst: Instancer, root: THREE.Group, p: Prop, random: () => numb
         p.color,
       );
       break;
+    case "cone":
+      inst.add(
+        "cone-prop",
+        () => new THREE.ConeGeometry(0.16, 0.46, 12).translate(0, 0.23, 0),
+        () => flat(0xffffff, { roughness: 0.6 }),
+        compose(at, 0, new THREE.Vector3(1, 1, 1)),
+        p.color ?? 0xff6a1a,
+      );
+      break;
+    case "pole":
+      inst.add(
+        "pole",
+        () => new THREE.CylinderGeometry(0.05, 0.05, 1, 8).translate(0, 0.5, 0),
+        () => flat(0xffffff, { roughness: 0.5 }),
+        compose(at, 0, new THREE.Vector3(1, p.height, 1)),
+        p.color ?? 0xf2f2f2,
+      );
+      break;
+    case "tyres":
+      for (let i = 0; i < p.count; i++) {
+        inst.add(
+          "tyre",
+          () => new THREE.TorusGeometry(0.26, 0.1, 8, 18).rotateX(Math.PI / 2),
+          () => flat(0x1d1d1f, { roughness: 0.9 }),
+          compose(at.clone().add(new THREE.Vector3(0, 0.11 + i * 0.22, 0)), 0, new THREE.Vector3(1, 1.1, 1)),
+        );
+      }
+      break;
+    case "net": {
+      const g = new THREE.Group();
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(p.size[0], p.size[1], Math.ceil(p.size[0] * 4), Math.ceil(p.size[1] * 4)),
+        new THREE.MeshBasicMaterial({ color: 0x222222, wireframe: true, transparent: true, opacity: 0.55 }),
+      );
+      mesh.position.y = p.size[1] / 2;
+      g.add(mesh);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, p.size[1], 6), flat(0x555555));
+        post.position.set((side * p.size[0]) / 2, p.size[1] / 2, 0);
+        post.castShadow = true;
+        g.add(post);
+      }
+      g.position.copy(at);
+      g.rotation.y = (p.yaw ?? 0) * deg;
+      root.add(g);
+      break;
+    }
+    case "arch": {
+      const g = new THREE.Group();
+      const mat = flat(p.color ?? 0xff3b3b, { roughness: 0.4 });
+      const tube = 0.35;
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(tube, tube, p.height, 14), mat);
+        leg.position.set(side * (p.width / 2 + tube), p.height / 2, 0);
+        g.add(leg);
+      }
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(tube, tube, p.width + tube * 4, 14), mat);
+      top.rotation.z = Math.PI / 2;
+      top.position.y = p.height + tube;
+      g.add(top);
+      g.traverse((o) => (o.castShadow = true));
+      g.position.copy(at);
+      g.rotation.y = (p.yaw ?? 0) * deg;
+      root.add(g);
+      break;
+    }
     case "pad": {
       const g = new THREE.Group();
       const disc = new THREE.Mesh(new THREE.CircleGeometry(p.radius, 32), flat(0x303236, { roughness: 0.6 }));
@@ -355,4 +421,14 @@ export function buildMapScene(layout: MapLayout, course?: Course, scene?: THREE.
       root.removeFromParent();
     },
   };
+}
+
+/** Just the props (obstacles) of a list, as a group in three.js coordinates: for the editor and real-world tracks. */
+export function buildProps(props: Prop[]): THREE.Group {
+  const root = new THREE.Group();
+  const inst = new Instancer();
+  const random = createRandom(props.length * 7 + 1);
+  for (const p of props) addProp(inst, root, p, random);
+  inst.build(root);
+  return root;
 }

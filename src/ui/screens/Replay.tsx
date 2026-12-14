@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { go, slug } from "../../app/route";
+import { go } from "../../app/route";
 import { store } from "../../app/store";
 import { getBlob } from "../../app/blobs";
 import { fetchRun } from "../../online/api";
 import { blackboxFromReplay, replayContext, replayDrone, type ReplayContext } from "../../game/replay";
 import { replayMode, type ReplayViewer } from "../../game/modes";
-import { Session, type ViewName } from "../../game/session";
+import { createTrackSession } from "../../game/trackSession";
+import type { FlightSession, ViewName } from "../../game/session";
 import { FlightView } from "../FlightView";
 import { download, fmtTime } from "../common";
+import { slugify, trackBoardKey } from "../../tracks";
 
 /** Watch a run: scrub, change speed and camera, export a blackbox log. */
 export function Replay({ source, id }: { source: "local" | "online"; id: string }) {
   const [ctx, setCtx] = useState<ReplayContext | null | undefined>(undefined);
   useEffect(() => {
-    void (source === "online" ? fetchRun(id) : getBlob(`replay:${id}`)).then((bytes) => {
+    void (source === "online" ? fetchRun(id) : getBlob(`replay:${id}`)).then(async (bytes) => {
       try {
-        setCtx(bytes ? replayContext(bytes) : null);
+        setCtx(bytes ? await replayContext(bytes) : null);
       } catch {
         setCtx(null);
       }
@@ -36,12 +38,13 @@ export function Replay({ source, id }: { source: "local" | "online"; id: string 
 
 function Viewer({ ctx, id, source }: { ctx: ReplayContext; id: string; source: "local" | "online" }) {
   const viewer = useRef<ReplayViewer | null>(null);
-  const session = useRef<Session | null>(null);
+  const session = useRef<FlightSession | null>(null);
   const [time, setTime] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [view, setView] = useState<ViewName>("chase");
   const [dragging, setDragging] = useState<number | null>(null);
   const [playing, setPlaying] = useState(true);
+  const track = ctx.loaded.track;
   useEffect(() => {
     const t = setInterval(() => {
       if (viewer.current) setTime(viewer.current.time);
@@ -50,27 +53,26 @@ function Viewer({ ctx, id, source }: { ctx: ReplayContext; id: string; source: "
     return () => clearInterval(t);
   }, []);
   const info = ctx.replay.meta.info ?? {};
-  const views: ViewName[] = ["fpv", "chase", "follow", "orbit", "trackside", "cinematic", "los"];
+  const views: ViewName[] =
+    track.base.kind === "real"
+      ? ["fpv", "chase", "los"]
+      : ["fpv", "chase", "follow", "orbit", "trackside", "cinematic", "los"];
+  const boardId = trackBoardKey(track).replace(/^track\//, "");
   return (
     <div className="replay">
       <FlightView
         create={(host) => {
           const p = store.get();
-          const s = new Session({
-            host,
-            map: ctx.map,
-            course: ctx.course,
-            settings: { ...p.settings, view: "chase" },
-            setup: p.setup,
+          const s = createTrackSession(host, ctx.loaded, { ...p.settings, view: "chase" }, p.setup, {
             drone: replayDrone(ctx),
           });
           s.setView("chase");
-          const mode = replayMode(s, ctx);
+          const mode = replayMode(s, { replay: ctx.replay, course: track.course });
           viewer.current = mode;
           session.current = s;
           return { session: s, mode };
         }}
-        onExit={() => go({ name: "boards", map: ctx.map.id, course: slug(ctx.course.name) })}
+        onExit={() => go({ name: "boards", track: boardId })}
       />
       <div className="replay-bar panel">
         <div className="row">
@@ -131,17 +133,15 @@ function Viewer({ ctx, id, source }: { ctx: ReplayContext; id: string; source: "
               </option>
             ))}
           </select>
-          <button onClick={() => download(blackboxFromReplay(ctx), `${slug(ctx.course.name)}-${id.slice(0, 8)}.bbl`)}>
+          <button onClick={() => download(blackboxFromReplay(ctx), `${slugify(track.name)}-${id.slice(0, 8)}.bbl`)}>
             Blackbox log
           </button>
           {source === "online" && (
-            <button onClick={() => go({ name: "race", map: ctx.map.id, course: slug(ctx.course.name), ghost: id })}>
-              Race this ghost
-            </button>
+            <button onClick={() => go({ name: "race", track: track.id, ghost: id })}>Race this ghost</button>
           )}
         </div>
         <p className="muted">
-          {String(info.pilot ?? "")} · {ctx.course.name} · {String(info.class ?? "")}
+          {String(info.pilot ?? "")} · {track.name} · {String(info.class ?? "")}
         </p>
       </div>
     </div>

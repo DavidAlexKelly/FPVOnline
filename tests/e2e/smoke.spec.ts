@@ -71,3 +71,19 @@ test("a full time trial ends on the results screen", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("the track editor places gates, bot-tests them and test-flies", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("fpvonline.editorTutorial", "1"));
+  const errors = await open(page, "/?debug#/create");
+  await page.getByText("Figure 8").click();
+  await expect(page.locator(".editor-gates .chip")).toHaveCount(7, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Bot test" }).click();
+  await expect(page.getByText(/Fast bot: finished/)).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Test fly" }).click();
+  await page.waitForFunction(() => "fpvonline" in window);
+  await page.evaluate(() =>
+    (window as unknown as { fpvonline: { autopilot(s: number): Promise<boolean> } }).fpvonline.autopilot(11),
+  );
+  await expect(page.getByText("First finish!")).toBeVisible({ timeout: 150_000 });
+  expect(errors).toEqual([]);
+});

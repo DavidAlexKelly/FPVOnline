@@ -34,3 +34,28 @@ export async function getBlob(key: string): Promise<Uint8Array | null> {
     req.onerror = () => resolve(null);
   });
 }
+
+export async function deleteBlob(key: string): Promise<void> {
+  const d = await db();
+  if (!d) return void memory.delete(key);
+  await new Promise<void>((resolve) => {
+    const tx = d.transaction("blobs", "readwrite");
+    tx.objectStore("blobs").delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
+/** Keys starting with a prefix. */
+export async function listBlobs(prefix: string): Promise<string[]> {
+  const d = await db();
+  if (!d) return [...memory.keys()].filter((k) => k.startsWith(prefix));
+  return new Promise((resolve) => {
+    const req = d
+      .transaction("blobs")
+      .objectStore("blobs")
+      .getAllKeys(IDBKeyRange.bound(prefix, prefix + "￿"));
+    req.onsuccess = () => resolve(req.result.map(String));
+    req.onerror = () => resolve([]);
+  });
+}

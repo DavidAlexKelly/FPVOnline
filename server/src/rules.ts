@@ -1,11 +1,13 @@
 /**
  * What counts as a valid leaderboard run, and how to check one: the run is re-flown headless with fpvjs's
- * `verifyRun`, in the same world (map props, the course's gate frames, the map's default wind) the client used.
+ * `verifyRun`, in the same world the client used: the track's base (map props, flat ground or the baked real-world
+ * area), its obstacles, its gate frames and its wind.
  */
 import { createDrone, PHYSICS_VERSION, presets, type DroneModel } from "@fpvdronejs/core";
 import { decodeReplay, verifyRun, type Replay, type Verification } from "@fpvdronejs/core/race";
-import { buildMapWorld, courseKey, getMap } from "../../src/maps/index";
+import type { ColliderData } from "@fpvdronejs/core/collide";
 import { GAME_EFFECTS } from "../../src/game/effects";
+import { buildTrackWorld, getBuiltinTrack, slugify, trackBoardKey, type Track } from "../../src/tracks";
 
 /** Uncompressed replay size limit (about 10 minutes of constantly changing input). */
 export const MAX_REPLAY_BYTES = 10_000_000;
@@ -14,8 +16,8 @@ export const MAX_UPLOAD_BYTES = 1_900_000;
 export const MAX_RUN_SECONDS = 600;
 
 export interface RunInfo {
-  map: string;
-  course: string;
+  /** Track id (built-in "<map>/<course>" or a published track's hash). */
+  track: string;
   /** Drone class: a preset name. */
   class: string;
   pilot: string;
@@ -39,16 +41,16 @@ export function cleanName(name: string): string | null {
 export function readInfo(replay: Replay): RunInfo | string {
   const i = replay.meta.info ?? {};
   const str = (k: string) => (typeof i[k] === "string" ? (i[k] as string) : "");
+  // Runs from before tracks name the map and course instead.
+  const track = str("track") || (str("map") && str("course") ? `${str("map")}/${slugify(str("course"))}` : "");
   const info: RunInfo = {
-    map: str("map"),
-    course: str("course"),
+    track,
     class: str("class"),
     pilot: str("pilot"),
     pilotId: str("pilotId"),
   };
   if (str("group")) info.group = str("group");
-  if (!getMap(info.map)) return "unknown map";
-  if (!getMap(info.map)!.courses.some((c) => c.name === info.course)) return "unknown course";
+  if (!/^([a-z0-9-]+\/[a-z0-9-]+|[0-9a-f]{16})$/.test(info.track)) return "unknown track";
   if (!(info.class in presets)) return "unknown drone class";
   if (!/^[0-9a-f]{8,64}$/.test(info.pilotId)) return "bad pilot id";
   if (info.group && !/^[a-z0-9-]{3,32}$/.test(info.group)) return "bad group code";
@@ -95,8 +97,21 @@ export interface Checked {
   boardKey?: string;
 }
 
+/** Finds a track (and, for real-world tracks, its baked world) by id. */
+export type TrackLoader = (id: string) => Promise<{ track: Track; baked?: ColliderData } | null>;
+
+/** Built-in tracks only (the default when there's no track storage). */
+export const builtinLoader: TrackLoader = async (id) => {
+  const track = getBuiltinTrack(id);
+  return track ? { track } : null;
+};
+
 /** Decode, check and re-fly a submitted run. */
-export function checkRun(bytes: Uint8Array, claimedTime: number): Checked {
+export async function checkRun(
+  bytes: Uint8Array,
+  claimedTime: number,
+  loadTrack: TrackLoader = builtinLoader,
+): Promise<Checked> {
   if (bytes.byteLength > MAX_REPLAY_BYTES) return { ok: false, reason: "run too large" };
   let replay: Replay;
   try {
@@ -108,16 +123,24 @@ export function checkRun(bytes: Uint8Array, claimedTime: number): Checked {
   if (typeof info === "string") return { ok: false, reason: info };
   const reason = policy(replay, info);
   if (reason) return { ok: false, reason, info };
-  const map = getMap(info.map)!;
-  const course = map.courses.find((c) => c.name === info.course)!;
-  const { world } = buildMapWorld(map, { course });
+  const found = await loadTrack(info.track);
+  if (!found) return { ok: false, reason: "unknown track", info };
+  const { track } = found;
+  if (track.physics !== PHYSICS_VERSION) return { ok: false, reason: "track made for another physics version", info };
+  let world;
+  try {
+    world = buildTrackWorld(track, found.baked).world;
+  } catch {
+    return { ok: false, reason: "track world unavailable", info };
+  }
+  const course = track.course;
   const verification = verifyRun(bytes, { course, world, claim: { totalTime: claimedTime }, maxTime: MAX_RUN_SECONDS });
   return {
     ok: verification.ok,
     ...(verification.reason ? { reason: verification.reason } : {}),
     info,
     verification,
-    boardKey: courseKey(info.map, info.course),
+    boardKey: trackBoardKey(track),
   };
 }
 

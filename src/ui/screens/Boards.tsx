@@ -1,41 +1,42 @@
 import { useEffect, useState } from "react";
-import { go, slug } from "../../app/route";
+import { go } from "../../app/route";
 import { useProfile } from "../../app/store";
-import { courseKey, findCourse, maps } from "../../maps";
 import { fetchBoard, online, type BoardRow } from "../../online/api";
+import { builtinTracks, trackBoardKey } from "../../tracks";
+import { useTrack } from "../useTrack";
 import { Screen, classNames, fmtTime } from "../common";
+import { bestKey } from "./Race";
 
-export function Boards(props: { map?: string; course?: string; group?: string }) {
+export function Boards(props: { track?: string; group?: string }) {
   const profile = useProfile();
-  const map = maps.find((m) => m.id === props.map) ?? maps[0]!;
-  const course = (props.course && findCourse(map.id, props.course)) || map.courses[0]!;
+  const id = props.track ?? builtinTracks[0]!.id;
+  const loaded = useTrack(id);
   const [cls, setCls] = useState(profile.setup.preset ?? "fiveInch");
   const [period, setPeriod] = useState<"all" | "week">("all");
   const [group, setGroup] = useState(props.group ?? "");
   const [rows, setRows] = useState<BoardRow[] | null | undefined>(undefined);
+  const key = loaded ? trackBoardKey(loaded.track) : null;
   useEffect(() => {
+    if (!key) return;
     setRows(undefined);
-    void fetchBoard(courseKey(map.id, course.name), { cls, period, ...(group ? { group } : {}) }).then(setRows);
-  }, [map.id, course.name, cls, period, group]);
-  const best = profile.bests[`${courseKey(map.id, course.name)}|${cls}`];
+    void fetchBoard(key, { cls, period, ...(group ? { group } : {}) }).then(setRows);
+  }, [key, cls, period, group]);
+  const best = loaded ? profile.bests[bestKey(loaded.track, cls)] : undefined;
+  const isBuiltin = builtinTracks.some((t) => t.id === id);
   return (
-    <Screen title="Leaderboards" back={{ name: "races" }}>
+    <Screen title="Leaderboards" back={isBuiltin ? { name: "races" } : { name: "track", id }}>
       <div className="row filters">
         <select
-          value={`${map.id}/${slug(course.name)}`}
-          onChange={(e) => {
-            const [m, c] = e.target.value.split("/");
-            go({ name: "boards", map: m!, course: c!, ...(group ? { group } : {}) });
-          }}
-          aria-label="Course"
+          value={isBuiltin ? id : ""}
+          onChange={(e) => go({ name: "boards", track: e.target.value, ...(group ? { group } : {}) })}
+          aria-label="Track"
         >
-          {maps.flatMap((m) =>
-            m.courses.map((c) => (
-              <option key={`${m.id}/${slug(c.name)}`} value={`${m.id}/${slug(c.name)}`}>
-                {m.name} · {c.name}
-              </option>
-            )),
-          )}
+          {!isBuiltin && <option value="">{loaded?.track.name ?? "This track"}</option>}
+          {builtinTracks.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
         </select>
         <select value={cls} onChange={(e) => setCls(e.target.value as typeof cls)} aria-label="Drone class">
           {Object.entries(classNames).map(([k, v]) => (
@@ -55,6 +56,7 @@ export function Boards(props: { map?: string; course?: string; group?: string })
           aria-label="Friends code"
         />
       </div>
+      {loaded === null && <p className="error">That track couldn't be found.</p>}
       {!online() && (
         <p className="muted">Leaderboards aren't connected on this copy of FPVOnline (no API address set).</p>
       )}
@@ -81,9 +83,7 @@ export function Boards(props: { map?: string; course?: string; group?: string })
                 <td className="mono">{fmtTime(r.bestLap)}</td>
                 <td className="row">
                   <button onClick={() => go({ name: "replay", source: "online", id: r.id })}>Watch</button>
-                  <button onClick={() => go({ name: "race", map: map.id, course: slug(course.name), ghost: r.id })}>
-                    Race ghost
-                  </button>
+                  <button onClick={() => go({ name: "race", track: id, ghost: r.id })}>Race ghost</button>
                 </td>
               </tr>
             ))}
@@ -98,7 +98,7 @@ export function Boards(props: { map?: string; course?: string; group?: string })
       )}
       <p className="muted">
         Friends boards: agree a code, enter it here and in <a href="#/settings">Settings</a>, and share{" "}
-        <code>{`${location.origin}${location.pathname}#/boards/${map.id}/${slug(course.name)}?group=${group || "your-code"}`}</code>
+        <code>{`${location.origin}${location.pathname}#/boards/${id}?group=${group || "your-code"}`}</code>
       </p>
     </Screen>
   );

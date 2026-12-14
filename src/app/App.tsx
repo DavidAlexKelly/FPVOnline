@@ -18,6 +18,11 @@ const Radio = lazy(() => import("../ui/screens/Radio").then((m) => ({ default: m
 const Drone = lazy(() => import("../ui/screens/Drone").then((m) => ({ default: m.Drone })));
 const Boards = lazy(() => import("../ui/screens/Boards").then((m) => ({ default: m.Boards })));
 const Replay = lazy(() => import("../ui/screens/Replay").then((m) => ({ default: m.Replay })));
+const Tracks = lazy(() => import("../ui/screens/Tracks").then((m) => ({ default: m.Tracks })));
+const TrackPage = lazy(() => import("../ui/screens/Tracks").then((m) => ({ default: m.TrackPage })));
+const SharedTrack = lazy(() => import("../ui/screens/Tracks").then((m) => ({ default: m.SharedTrack })));
+const Create = lazy(() => import("../ui/editor/Create").then((m) => ({ default: m.Create })));
+const Editor = lazy(() => import("../ui/editor/Editor").then((m) => ({ default: m.Editor })));
 const TuneLab = lazy(() => import("../ui/screens/TuneLab").then((m) => ({ default: m.TuneLab })));
 
 export function App() {
@@ -44,22 +49,23 @@ export function App() {
           case "race":
             return (
               <Race
-                key={`${route.map}/${route.course}/${route.ghost ?? ""}`}
-                mapId={route.map}
-                course={route.course}
+                key={`${route.track}/${route.ghost ?? ""}`}
+                trackId={route.track}
                 {...(route.ghost ? { ghostRun: route.ghost } : {})}
               />
             );
           case "bots":
-            return (
-              <Bots
-                key={`${route.map}/${route.course}`}
-                mapId={route.map}
-                course={route.course}
-                count={route.count}
-                skill={route.skill}
-              />
-            );
+            return <Bots key={route.track} trackId={route.track} count={route.count} skill={route.skill} />;
+          case "tracks":
+            return <Tracks tab={route.tab ?? "mine"} />;
+          case "track":
+            return <TrackPage key={route.id} id={route.id} />;
+          case "shared":
+            return <SharedTrack code={route.code} />;
+          case "create":
+            return <Create />;
+          case "editor":
+            return <Editor key={route.id} id={route.id} />;
           case "school":
             return <School />;
           case "training":

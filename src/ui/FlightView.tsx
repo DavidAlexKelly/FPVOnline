@@ -4,13 +4,13 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Mode, Hud } from "../game/modes";
-import type { Session } from "../game/session";
+import type { FlightSession } from "../game/session";
 import { onCue } from "../game/cues";
 import { sfx } from "../game/sfx";
 import { useProfile } from "../app/store";
 
 export interface FlightHandle {
-  session: Session;
+  session: FlightSession;
   mode: Mode;
 }
 

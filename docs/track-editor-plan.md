@@ -1,5 +1,7 @@
 # Track creator: plan
 
+> **Status (Dec 2026):** T0–T5 and the fpvjs 1.2 additions are implemented. Decisions taken: public listings with report auto-hide (5) and admin hide; anonymous pilot-id ownership; 2 × 2 km cap on real-world areas. Not done: decorative gate colours/banners.
+
 Anyone can build a race track, then test-fly, share, and race it on its own leaderboard. A track can sit in one of three places:
 
 - on one of the hand-built maps (The Field, The Yard);

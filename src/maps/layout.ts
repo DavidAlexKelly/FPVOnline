@@ -5,8 +5,16 @@
  */
 import { composeWorlds, flatWorld, quat as Q } from "@fpvdronejs/core";
 import type { Material, Spawn, Vec3, WorldProvider } from "@fpvdronejs/core";
-import { box, createColliderWorld, cylinder, sphere, type ColliderWorld } from "@fpvdronejs/core/collide";
-import { resolveCourse, type Course, type Gate } from "@fpvdronejs/core/race";
+import {
+  box,
+  createColliderWorld,
+  cylinder,
+  gateColliders,
+  gateIsUpright,
+  sphere,
+  type ColliderWorld,
+} from "@fpvdronejs/core/collide";
+import { resolveCourse, type Course } from "@fpvdronejs/core/race";
 import { shelter, weatherWind, withWind, type WeatherOptions } from "@fpvdronejs/core/wind";
 
 export type Prop =
@@ -23,6 +31,16 @@ export type Prop =
   | { kind: "cylinder"; at: Vec3; radius: number; height: number; color: number }
   /** A landing pad (flat marker, not solid). */
   | { kind: "pad"; at: Vec3; radius: number; color?: number }
+  /** A traffic cone. */
+  | { kind: "cone"; at: Vec3; color?: number }
+  /** A thin pole (slalom poles, markers). */
+  | { kind: "pole"; at: Vec3; height: number; color?: number }
+  /** A stack of tyres. */
+  | { kind: "tyres"; at: Vec3; count: number }
+  /** A safety net: soft, slows the drone right down. */
+  | { kind: "net"; at: Vec3; size: [width: number, height: number]; yaw?: number }
+  /** An inflatable arch: bouncy and forgiving. */
+  | { kind: "arch"; at: Vec3; width: number; height: number; yaw?: number; color?: number }
   /** A flat patch of colour on the ground: paths, water, concrete. Not solid. */
   | { kind: "patch"; at: Vec3; size: [number, number]; yaw?: number; color: number; shine?: boolean };
 
@@ -63,74 +81,22 @@ const materials = {
   rock: { restitution: 0.25, friction: 0.4, damage: 1.3 },
   gate: { restitution: 0.3, friction: 0.3, damage: 0.6 },
   foliage: { soft: 0.6, damage: 0 },
+  rubber: { restitution: 0.5, friction: 0.6, damage: 0.4 },
+  inflatable: { restitution: 0.7, friction: 0.4, damage: 0.15 },
+  net: { soft: 0.9, damage: 0 },
 } satisfies Record<string, Material>;
 
 /** Gates that aren't tilted stand on legs. */
-export const isUpright = (gate: Gate) => Q.rotate([0, 0, 0], gate.rotation, [0, 0, 1])[2] > 0.999;
-
-/** Colliders for a gate's frame, matching the meshes `createGateMesh` draws. */
-function addGateFrame(world: ColliderWorld, gate: Gate) {
-  const [w, h] = gate.size;
-  const t = 0.12;
-  const part = (shape: Parameters<ColliderWorld["add"]>[0], local: Vec3) => {
-    const p = Q.rotate([0, 0, 0], gate.rotation, local);
-    world.add(shape, {
-      position: [gate.position[0] + p[0], gate.position[1] + p[1], gate.position[2] + p[2]],
-      quaternion: gate.rotation,
-      id: `gate:${gate.id}`,
-      material: materials.gate,
-    });
-  };
-  if (gate.shape === "flag") {
-    // A pole at the gate position.
-    world.add(cylinder(0.05, h / 2), {
-      position: [gate.position[0], gate.position[1], gate.position[2] + h / 2],
-      id: `gate:${gate.id}`,
-      material: materials.gate,
-    });
-    return;
-  }
-  if (gate.shape === "round") {
-    // A ring of short bars around the opening.
-    const n = 16;
-    const r = w / 2;
-    const seg = (2 * Math.PI * r) / n;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 2 * Math.PI;
-      const local: Vec3 = [Math.cos(a) * r, 0, Math.sin(a) * r];
-      const p = Q.rotate([0, 0, 0], gate.rotation, local);
-      const spin = Q.multiply(Q.quat(), gate.rotation, Q.fromAxisAngle(Q.quat(), [0, 1, 0], -a));
-      world.add(box([t, t, seg / 2 + 0.02]), {
-        position: [gate.position[0] + p[0], gate.position[1] + p[1], gate.position[2] + p[2]],
-        quaternion: spin,
-        id: `gate:${gate.id}`,
-        material: materials.gate,
-      });
-    }
-    return;
-  }
-  part(box([w / 2 + t, t / 2, t / 2]), [0, 0, h / 2 + t / 2]);
-  part(box([w / 2 + t, t / 2, t / 2]), [0, 0, -h / 2 - t / 2]);
-  part(box([t / 2, t / 2, h / 2]), [w / 2 + t / 2, 0, 0]);
-  part(box([t / 2, t / 2, h / 2]), [-w / 2 - t / 2, 0, 0]);
-  // Legs down to the ground, so gates stand on something.
-  const bottom = gate.position[2] - h / 2 - t;
-  if (bottom > 0.05 && isUpright(gate)) {
-    for (const side of [-1, 1]) {
-      const local: Vec3 = [side * (w / 2 + t / 2), 0, 0];
-      const p = Q.rotate([0, 0, 0], gate.rotation, local);
-      world.add(cylinder(0.04, bottom / 2), {
-        position: [gate.position[0] + p[0], gate.position[1] + p[1], bottom / 2],
-        id: `gate:${gate.id}`,
-        material: materials.gate,
-      });
-    }
-  }
-}
+export const isUpright = gateIsUpright;
 
 /** Solid and soft colliders for a layout's props (and, optionally, a course's gate frames). */
-export function layoutColliders(layout: MapLayout, course?: Course): ColliderWorld {
-  const world = createColliderWorld();
+export function layoutColliders(
+  layout: MapLayout,
+  course?: Course,
+  into: ColliderWorld = createColliderWorld(),
+  groundAt: (x: number, y: number) => number = () => 0,
+): ColliderWorld {
+  const world = into;
   for (const p of layout.props) {
     switch (p.kind) {
       case "tree": {
@@ -196,12 +162,63 @@ export function layoutColliders(layout: MapLayout, course?: Course): ColliderWor
           id: "cylinder",
         });
         break;
+      case "cone":
+        world.add(cylinder(0.14, 0.23), {
+          position: [p.at[0], p.at[1], p.at[2] + 0.23],
+          material: materials.rubber,
+          id: "cone",
+        });
+        break;
+      case "pole":
+        world.add(cylinder(0.05, p.height / 2), {
+          position: [p.at[0], p.at[1], p.at[2] + p.height / 2],
+          material: materials.rubber,
+          id: "pole",
+        });
+        break;
+      case "tyres":
+        world.add(cylinder(0.36, (p.count * 0.22) / 2), {
+          position: [p.at[0], p.at[1], p.at[2] + (p.count * 0.22) / 2],
+          material: materials.rubber,
+          id: "tyres",
+        });
+        break;
+      case "net":
+        world.add(box([p.size[0] / 2, 0.1, p.size[1] / 2]), {
+          position: [p.at[0], p.at[1], p.at[2] + p.size[1] / 2],
+          quaternion: Q.fromYaw(Q.quat(), (p.yaw ?? 0) * deg),
+          solid: false,
+          material: materials.net,
+          id: "net",
+        });
+        break;
+      case "arch": {
+        const q = Q.fromYaw(Q.quat(), (p.yaw ?? 0) * deg);
+        const tube = 0.35;
+        for (const side of [-1, 1]) {
+          const o = Q.rotate([0, 0, 0], q, [side * (p.width / 2 + tube), 0, 0]);
+          world.add(cylinder(tube, p.height / 2), {
+            position: [p.at[0] + o[0], p.at[1] + o[1], p.at[2] + p.height / 2],
+            material: materials.inflatable,
+            id: "arch",
+          });
+        }
+        world.add(box([p.width / 2 + tube * 2, tube, tube]), {
+          position: [p.at[0], p.at[1], p.at[2] + p.height + tube],
+          quaternion: q,
+          material: materials.inflatable,
+          id: "arch",
+        });
+        break;
+      }
       case "pad":
       case "patch":
         break;
     }
   }
-  if (course) for (const g of resolveCourse(course).gates) addGateFrame(world, g);
+  if (course)
+    for (const g of resolveCourse(course).gates)
+      gateColliders(world, g, { legs: true, ground: groundAt(g.position[0], g.position[1]) });
   return world;
 }
 

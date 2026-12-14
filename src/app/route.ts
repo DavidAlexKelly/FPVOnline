@@ -6,15 +6,21 @@ export type Route =
   | { name: "welcome" }
   | { name: "free"; map: string }
   | { name: "races" }
-  | { name: "race"; map: string; course: string; ghost?: string }
-  | { name: "bots"; map: string; course: string; count: number; skill: number }
+  /** `track`: a built-in id ("field/meadow-loop") or a track's id. */
+  | { name: "race"; track: string; ghost?: string }
+  | { name: "bots"; track: string; count: number; skill: number }
   | { name: "school" }
   | { name: "training"; id: string }
   | { name: "world" }
   | { name: "settings" }
   | { name: "radio" }
   | { name: "drone"; setup?: string }
-  | { name: "boards"; map?: string; course?: string; group?: string }
+  | { name: "boards"; track?: string; group?: string }
+  | { name: "tracks"; tab?: "mine" | "community" }
+  | { name: "track"; id: string }
+  | { name: "create" }
+  | { name: "editor"; id: string }
+  | { name: "shared"; code: string }
   | { name: "replay"; source: "local" | "online"; id: string }
   | { name: "tunelab" };
 
@@ -31,18 +37,28 @@ export function parseRoute(hash: string): Route {
     case "races":
       return { name: "races" };
     case "race":
-      if (a && b) return { name: "race", map: a, course: b, ...(q.get("ghost") ? { ghost: q.get("ghost")! } : {}) };
+      if (a) return { name: "race", track: b ? `${a}/${b}` : a, ...(q.get("ghost") ? { ghost: q.get("ghost")! } : {}) };
       return { name: "races" };
     case "bots":
-      if (a && b)
+      if (a)
         return {
           name: "bots",
-          map: a,
-          course: b,
+          track: b ? `${a}/${b}` : a,
           count: Number(q.get("count") ?? 4),
           skill: Number(q.get("skill") ?? 0.6),
         };
       return { name: "races" };
+    case "tracks":
+      return { name: "tracks", tab: a === "community" ? "community" : "mine" };
+    case "track":
+      if (q.get("t")) return { name: "shared", code: q.get("t")! };
+      if (a) return { name: "track", id: b ? `${a}/${b}` : a };
+      return { name: "tracks" };
+    case "create":
+      return { name: "create" };
+    case "editor":
+      if (a) return { name: "editor", id: a };
+      return { name: "create" };
     case "school":
       return a ? { name: "training", id: a } : { name: "school" };
     case "world":
@@ -56,8 +72,7 @@ export function parseRoute(hash: string): Route {
     case "boards":
       return {
         name: "boards",
-        ...(a ? { map: a } : {}),
-        ...(b ? { course: b } : {}),
+        ...(a ? { track: b ? `${a}/${b}` : a } : {}),
         ...(q.get("group") ? { group: q.get("group")! } : {}),
       };
     case "run":
@@ -75,6 +90,7 @@ export function parseRoute(hash: string): Route {
 
 export function routeHash(r: Route): string {
   const e = encodeURIComponent;
+  const path = (id: string) => id.split("/").map(e).join("/");
   switch (r.name) {
     case "menu":
       return "#/";
@@ -85,9 +101,19 @@ export function routeHash(r: Route): string {
     case "races":
       return "#/races";
     case "race":
-      return `#/race/${e(r.map)}/${e(r.course)}${r.ghost ? `?ghost=${e(r.ghost)}` : ""}`;
+      return `#/race/${path(r.track)}${r.ghost ? `?ghost=${e(r.ghost)}` : ""}`;
     case "bots":
-      return `#/bots/${e(r.map)}/${e(r.course)}?count=${r.count}&skill=${r.skill}`;
+      return `#/bots/${path(r.track)}?count=${r.count}&skill=${r.skill}`;
+    case "tracks":
+      return `#/tracks${r.tab === "community" ? "/community" : ""}`;
+    case "track":
+      return `#/track/${path(r.id)}`;
+    case "create":
+      return "#/create";
+    case "editor":
+      return `#/editor/${e(r.id)}`;
+    case "shared":
+      return `#/track?t=${r.code}`;
     case "school":
       return "#/school";
     case "training":
@@ -101,7 +127,7 @@ export function routeHash(r: Route): string {
     case "drone":
       return `#/drone${r.setup ? `?setup=${e(r.setup)}` : ""}`;
     case "boards":
-      return `#/boards${r.map ? `/${e(r.map)}` : ""}${r.course ? `/${e(r.course)}` : ""}${r.group ? `?group=${e(r.group)}` : ""}`;
+      return `#/boards${r.track ? `/${path(r.track)}` : ""}${r.group ? `?group=${e(r.group)}` : ""}`;
     case "replay":
       return r.source === "online" ? `#/run/${e(r.id)}` : `#/replay/${e(r.id)}`;
     case "tunelab":

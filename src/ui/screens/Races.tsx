@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { go, slug } from "../../app/route";
+import { go } from "../../app/route";
 import { droneClass, useProfile } from "../../app/store";
-import { courseKey, maps } from "../../maps";
+import { maps } from "../../maps";
+import { builtinTracks } from "../../tracks";
 import { Screen, classNames, fmtTime } from "../common";
+import { bestKey } from "./Race";
 
 export function Races() {
   const profile = useProfile();
@@ -15,44 +17,50 @@ export function Races() {
         Racing as <b>{cls ? classNames[cls] : "a custom quad"}</b>
         {cls ? "" : " (custom quads can race but don't go on leaderboards)"}. Change it in <a href="#/drone">Quad</a>.
       </p>
+      <section className="panel">
+        <h2>Tracks by everyone</h2>
+        <p className="muted">
+          Build your own on the maps, on flat ground or anywhere in the real world, or race what others have made.
+        </p>
+        <div className="row">
+          <button className="primary" onClick={() => go({ name: "create" })}>
+            Create a track
+          </button>
+          <button onClick={() => go({ name: "tracks", tab: "mine" })}>My tracks</button>
+          <button onClick={() => go({ name: "tracks", tab: "community" })}>Community tracks</button>
+        </div>
+      </section>
       {maps.map((map) => (
         <section key={map.id} className="panel">
           <h2>{map.name}</h2>
           <div className="cards">
-            {map.courses.map((course) => {
-              const best = cls ? profile.bests[`${courseKey(map.id, course.name)}|${cls}`] : undefined;
-              return (
-                <article key={course.name} className="card">
-                  <h3>{course.name}</h3>
-                  <p className="muted">{course.description}</p>
-                  <p>
-                    {course.gates.length} gates · {course.laps} lap{course.laps > 1 ? "s" : ""}
-                    {best && (
-                      <>
-                        {" "}
-                        · your best <b>{fmtTime(best.time)}</b>
-                      </>
-                    )}
-                  </p>
-                  <div className="row">
-                    <button
-                      className="primary"
-                      onClick={() => go({ name: "race", map: map.id, course: slug(course.name) })}
-                    >
-                      Time trial
-                    </button>
-                    <button
-                      onClick={() => go({ name: "bots", map: map.id, course: slug(course.name), count: bots, skill })}
-                    >
-                      Race bots
-                    </button>
-                    <button onClick={() => go({ name: "boards", map: map.id, course: slug(course.name) })}>
-                      Leaderboard
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+            {builtinTracks
+              .filter((t) => t.base.kind === "map" && t.base.mapId === map.id)
+              .map((t) => {
+                const best = cls ? profile.bests[bestKey(t, cls)] : undefined;
+                return (
+                  <article key={t.id} className="card">
+                    <h3>{t.name}</h3>
+                    <p className="muted">{t.description}</p>
+                    <p>
+                      {t.course.gates.length} gates · {t.course.laps} lap{t.course.laps > 1 ? "s" : ""}
+                      {best && (
+                        <>
+                          {" "}
+                          · your best <b>{fmtTime(best.time)}</b>
+                        </>
+                      )}
+                    </p>
+                    <div className="row">
+                      <button className="primary" onClick={() => go({ name: "race", track: t.id })}>
+                        Time trial
+                      </button>
+                      <button onClick={() => go({ name: "bots", track: t.id, count: bots, skill })}>Race bots</button>
+                      <button onClick={() => go({ name: "boards", track: t.id })}>Leaderboard</button>
+                    </div>
+                  </article>
+                );
+              })}
           </div>
         </section>
       ))}

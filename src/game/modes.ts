@@ -16,12 +16,11 @@ import {
   type RaceSession,
   type Replay,
 } from "@fpvdronejs/core/race";
-import { applyDroneState, createModelMesh } from "@fpvdronejs/core/three";
 import { createBotPack, type BotPack } from "@fpvdronejs/core/autopilot";
 import { createDroneContacts } from "@fpvdronejs/core/collide";
 import { createChallenge, type Challenge } from "@fpvdronejs/core/challenge";
 import { createAssist, type Assist } from "@fpvdronejs/core/assist";
-import type { Session } from "./session";
+import type { RaceHost, Session, Puppet } from "./session";
 import { startSpawn } from "./session";
 import { cue } from "./cues";
 import { sfx } from "./sfx";
@@ -113,7 +112,7 @@ function countdownGate(source: InputSource, open: () => boolean): InputSource {
   };
 }
 
-export function raceMode(session: Session, options: RaceModeOptions): Mode {
+export function raceMode(session: RaceHost, options: RaceModeOptions): Mode {
   const drone = session.drone;
   const course = options.course;
   const spawn = startSpawn(course);
@@ -125,12 +124,9 @@ export function raceMode(session: Session, options: RaceModeOptions): Mode {
   let ghostRec: ReturnType<typeof recordGhost> | null = null;
   let raceStart = 0;
   let lastBeep = -1;
-  let ghostMesh: THREE.Object3D | null = null;
-  if (options.ghost) {
-    ghostMesh = createModelMesh(drone.model, { color: 0x66ccff, opacity: 0.45 });
-    ghostMesh.visible = false;
-    session.scene.add(ghostMesh);
-  }
+  const ghostMesh: Puppet | null = options.ghost
+    ? session.puppet(drone.model, { color: 0x66ccff, opacity: 0.45 })
+    : null;
 
   drone.input = countdownGate(pilotSource, () => phase === "go" || phase === "finished");
 
@@ -181,7 +177,7 @@ export function raceMode(session: Session, options: RaceModeOptions): Mode {
   const check = onResetSwitch(drone, () => begin());
   const off = session.addFrameHook(() => {
     check();
-    session.map.setActiveGate(race.state.nextGate);
+    session.setActiveGate(race.state.nextGate);
     const t = drone.state.time;
     if (phase === "grid" && drone.state.armed) {
       phase = "countdown";
@@ -203,9 +199,7 @@ export function raceMode(session: Session, options: RaceModeOptions): Mode {
     if (phase === "grid" && !drone.state.armed && drone.state.crashed) begin();
     if (ghostMesh && options.ghost) {
       const running = race.state.status === "running";
-      const pose = running ? ghostPose(options.ghost, t - raceStart) : null;
-      ghostMesh.visible = !!pose;
-      if (pose) applyDroneState(ghostMesh, pose);
+      ghostMesh.setPose(running ? ghostPose(options.ghost, t - raceStart) : null);
     }
   });
   session.osdExtras = () => {
@@ -237,7 +231,7 @@ export function raceMode(session: Session, options: RaceModeOptions): Mode {
       recorder?.stop();
       ghostRec?.stop();
       race.dispose();
-      ghostMesh?.removeFromParent();
+      ghostMesh?.dispose();
       drone.input = pilotSource;
       session.osdExtras = () => ({});
     },
@@ -253,14 +247,14 @@ export interface BotRaceOptions {
   onFinish(place: number, time: number, field: { name: string; time: number | null }[]): void;
 }
 
-export function botRace(session: Session, options: BotRaceOptions): Mode {
+export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
   const drone = session.drone;
   const course = options.course;
   const pilotSource = drone.input!;
   let pack: BotPack | null = null;
   let contacts: ReturnType<typeof createDroneContacts> | null = null;
   let race: RaceSession | null = null;
-  let meshes: THREE.Object3D[] = [];
+  let meshes: Puppet[] = [];
   let phase: "grid" | "countdown" | "go" | "finished" = "grid";
   let countdownStart = 0;
   let lastBeep = -1;
@@ -273,7 +267,7 @@ export function botRace(session: Session, options: BotRaceOptions): Mode {
     pack?.dispose();
     contacts?.dispose();
     race?.dispose();
-    meshes.forEach((m) => m.removeFromParent());
+    meshes.forEach((m) => m.dispose());
     finishOrder = [];
     phase = "grid";
     lastBeep = -1;
@@ -281,17 +275,14 @@ export function botRace(session: Session, options: BotRaceOptions): Mode {
     pack = createBotPack(course, options.count, {
       skill: options.skill,
       seed: seed++,
-      drone: { world: session.mapWorld.world, effects: { battery: true, propwash: 1, groundEffect: true } },
+      drone: { world: session.drone.world, effects: { battery: true, propwash: 1, groundEffect: true } },
     });
     // The player starts at the front; the bots on the grid behind.
     drone.reset(startSpawn(course));
     contacts = createDroneContacts([drone, ...pack.bots.map((b) => b.drone)]);
-    meshes = pack.bots.map((b, i) => {
-      const m = createModelMesh(b.drone.model, { color: [0xff6b6b, 0x6aa7ff, 0xffd166, 0x5fd08f, 0xc77dff][i % 5]! });
-      m.traverse((o) => (o.castShadow = true));
-      session.scene.add(m);
-      return m;
-    });
+    meshes = pack.bots.map((b, i) =>
+      session.puppet(b.drone.model, { color: [0xff6b6b, 0x6aa7ff, 0xffd166, 0x5fd08f, 0xc77dff][i % 5]! }),
+    );
     for (const b of pack.bots) {
       b.race.on("finish", () => finishOrder.push(b.name));
     }
@@ -316,7 +307,7 @@ export function botRace(session: Session, options: BotRaceOptions): Mode {
   const off = session.addFrameHook((dt) => {
     check();
     if (!pack || !race) return;
-    session.map.setActiveGate(race.state.nextGate);
+    session.setActiveGate(race.state.nextGate);
     const t = drone.state.time;
     if (phase === "grid" && drone.state.armed) {
       phase = "countdown";
@@ -335,7 +326,7 @@ export function botRace(session: Session, options: BotRaceOptions): Mode {
     }
     // Bots wait on the grid until GO.
     if (phase === "go" || phase === "finished") pack.step(dt);
-    pack.bots.forEach((b, i) => applyDroneState(meshes[i]!, b.drone.pose()));
+    pack.bots.forEach((b, i) => meshes[i]!.setPose(b.drone.pose()));
   });
   session.osdExtras = () => {
     const s = race?.state;
@@ -389,7 +380,7 @@ export function botRace(session: Session, options: BotRaceOptions): Mode {
       pack?.dispose();
       contacts?.dispose();
       race?.dispose();
-      meshes.forEach((m) => m.removeFromParent());
+      meshes.forEach((m) => m.dispose());
       drone.input = pilotSource;
       session.osdExtras = () => ({});
     },
@@ -506,13 +497,13 @@ export interface ReplayViewer extends Mode {
 }
 
 /** Plays back a run on the session's drone (created with `createReplayDrone`), with seeking. */
-export function replayMode(session: Session, ctx: { replay: Replay; course: Course }): ReplayViewer {
+export function replayMode(session: RaceHost, ctx: { replay: Replay; course: Course }): ReplayViewer {
   const drone = session.drone;
   const meta = ctx.replay.meta;
   const race = createRace(drone, ctx.course);
   const duration = (ctx.replay.frames.at(-1)?.time ?? 0) + 1;
   const off = session.addFrameHook(() => {
-    session.map.setActiveGate(race.state.nextGate);
+    session.setActiveGate(race.state.nextGate);
     if (drone.state.time >= duration) session.paused = true;
   });
   session.osdExtras = () => {
