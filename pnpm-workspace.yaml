@@ -1,6 +1,8 @@
+# Packages allowed to run install scripts (both fetch their platform binaries: Vite's bundler and the local
+# Workers runtime used by `pnpm server:dev`).
 allowBuilds:
-  esbuild: set this to true or false
-  workerd: set this to true or false
+  esbuild: true
+  workerd: true
 # Only install package versions that have been public for at least two days (a supply-chain safety margin, and
 # what newer pnpm versions require by default).
 minimumReleaseAge: 2880
