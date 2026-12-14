@@ -1,0 +1,25 @@
+# Cloudflare Worker for FPVOnline's leaderboards. Before the first deploy:
+#   1. npx wrangler login
+#   2. npx wrangler d1 create fpvonline     → paste the database_id below
+#   3. pnpm db:migrate                       (creates the tables)
+#   4. pnpm server:deploy
+name = "fpvonline-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# The app's address, for CORS. Set to your Pages URL or domain.
+APP_ORIGIN = "*"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fpvonline"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# While fpvjs 1.1 isn't on npm yet, build against the source next to this repo (remove once published).
+[alias]
+"@fpvdronejs/core" = "../../fpvjs/src/index.ts"
+"@fpvdronejs/core/race" = "../../fpvjs/src/race/index.ts"
+"@fpvdronejs/core/collide" = "../../fpvjs/src/collide/index.ts"
+"@fpvdronejs/core/wind" = "../../fpvjs/src/wind/index.ts"

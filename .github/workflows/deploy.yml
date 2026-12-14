@@ -1,0 +1,53 @@
+# Deploys the app to Cloudflare Pages (previews for pull requests, production for main) and the leaderboard
+# Worker. Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and variable VITE_API_URL
+# (the Worker's address). Does nothing until those are set.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.CLOUDFLARE_ENABLED == 'true' }}
+    permissions:
+      contents: read
+      deployments: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fpvonline
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidAlexKelly/fpvjs
+          path: fpvjs
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: fpvonline/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: fpvonline
+      - run: pnpm build
+        working-directory: fpvonline
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+      - name: Pages
+        working-directory: fpvonline
+        run: npx wrangler pages deploy dist --project-name fpvonline --branch "${{ github.head_ref || github.ref_name }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Worker
+        if: github.ref == 'refs/heads/main'
+        working-directory: fpvonline
+        run: pnpm server:deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

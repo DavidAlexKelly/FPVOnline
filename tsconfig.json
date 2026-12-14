@@ -1,0 +1,55 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": false,
+    "noEmit": true,
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@fpvdronejs/core": ["../fpvjs/src/index.ts", "./node_modules/@fpvdronejs/core"],
+      "@fpvdronejs/core/input": ["../fpvjs/src/input/index.ts", "./node_modules/@fpvdronejs/core/input"],
+      "@fpvdronejs/core/race": ["../fpvjs/src/race/index.ts", "./node_modules/@fpvdronejs/core/race"],
+      "@fpvdronejs/core/osd": ["../fpvjs/src/osd/index.ts", "./node_modules/@fpvdronejs/core/osd"],
+      "@fpvdronejs/core/worker": ["../fpvjs/src/worker/index.ts", "./node_modules/@fpvdronejs/core/worker"],
+      "@fpvdronejs/core/audio": ["../fpvjs/src/audio/index.ts", "./node_modules/@fpvdronejs/core/audio"],
+      "@fpvdronejs/core/betaflight": ["../fpvjs/src/betaflight/index.ts", "./node_modules/@fpvdronejs/core/betaflight"],
+      "@fpvdronejs/core/fx": ["../fpvjs/src/fx/index.ts", "./node_modules/@fpvdronejs/core/fx"],
+      "@fpvdronejs/core/radio": ["../fpvjs/src/radio/index.ts", "./node_modules/@fpvdronejs/core/radio"],
+      "@fpvdronejs/core/autopilot": ["../fpvjs/src/autopilot/index.ts", "./node_modules/@fpvdronejs/core/autopilot"],
+      "@fpvdronejs/core/blackbox": ["../fpvjs/src/blackbox/index.ts", "./node_modules/@fpvdronejs/core/blackbox"],
+      "@fpvdronejs/core/collide": ["../fpvjs/src/collide/index.ts", "./node_modules/@fpvdronejs/core/collide"],
+      "@fpvdronejs/core/wind": ["../fpvjs/src/wind/index.ts", "./node_modules/@fpvdronejs/core/wind"],
+      "@fpvdronejs/core/assist": ["../fpvjs/src/assist/index.ts", "./node_modules/@fpvdronejs/core/assist"],
+      "@fpvdronejs/core/analysis": ["../fpvjs/src/analysis/index.ts", "./node_modules/@fpvdronejs/core/analysis"],
+      "@fpvdronejs/core/challenge": ["../fpvjs/src/challenge/index.ts", "./node_modules/@fpvdronejs/core/challenge"],
+      "@fpvdronejs/core/camera": ["../fpvjs/src/camera/index.ts", "./node_modules/@fpvdronejs/core/camera"],
+      "@fpvdronejs/core/setup": ["../fpvjs/src/setup/index.ts", "./node_modules/@fpvdronejs/core/setup"],
+      "@fpvdronejs/core/three": ["../fpvjs/src/adapters/three/index.ts", "./node_modules/@fpvdronejs/core/three"],
+      "@fpvdronejs/core/maplibre": [
+        "../fpvjs/src/adapters/maplibre/index.ts",
+        "./node_modules/@fpvdronejs/core/maplibre"
+      ],
+      "@fpvdronejs/core/maplibre-three": [
+        "../fpvjs/src/adapters/maplibre/three-layer.ts",
+        "./node_modules/@fpvdronejs/core/maplibre-three"
+      ],
+      "three": ["./node_modules/@types/three"],
+      "three/*": ["./node_modules/@types/three/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "maplibre-gl": ["./node_modules/maplibre-gl"]
+    }
+  },
+  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "fpvjs-paths.d.mts"]
+}

@@ -79,19 +79,28 @@ Replays and spectating need more than FPV, chase and line-of-sight.
 
 ---
 
+## Status (December 2026)
+
+Everything in parts A and B is built, except actually deploying to Cloudflare (it needs your account; see the README).
+
+- **fpvjs 1.1** (A1–A5): verifiable runs (`verifyRun`, `replayHash`, `PHYSICS_VERSION`, replay format v2), `@fpvdronejs/core/challenge`, bot `skill` and `createBotPack`, `@fpvdronejs/core/camera`, `@fpvdronejs/core/setup`, collider serialisation and worker `init`/`commands`. Released as a changeset; publish it to switch this app from `link:../fpvjs` to `^1.1.0`.
+- **Maps** are built from code as clean low-poly scenes (no Blender step yet): The Field and The Yard, defined as data in `src/maps`, so the server rebuilds exactly the same physics world. The glTF naming convention stays the plan for hand-modelled maps later.
+- **Verified end to end:** a race flown in the browser (variable frame rate, gusts, wind shelter, wind particles sampling the same field) was submitted to the Worker running locally in the real Workers runtime, re-flown in 1.1 s and accepted; tampered runs, false times and modified quads are rejected in tests.
+- **Not done yet / later:** deployment, a Quest goggles test pass on real hardware, testing with a real radio, the out-of-scope list below.
+
 ## Part B: the app
 
 ### Stack
 
-| Piece | Choice | Why |
-| --- | --- | --- |
-| Build | Vite + TypeScript | Same as fpvjs; fast dev loop |
-| 3D | Three.js (plain, not React Three Fiber) | fpvjs's most complete adapter (lens, video link, goggles, colliders); full control of the render loop |
-| UI | React for menus and overlays, on top of the canvas | Menus, settings and leaderboards are normal UI work |
-| Maps (real world) | MapLibre GL + fpvjs MapLibre adapter | Already proven in fpvjs |
-| Real-world data | Protomaps basemap (PMTiles with buildings), Terrarium elevation tiles, Open-Meteo for live wind | Open data; PMTiles can be self-hosted cheaply |
-| Hosting | Cloudflare Pages (app), R2 (map files, PMTiles), Workers + D1 (leaderboards) | Free tiers are generous, and the fpvjs verifier runs in a Worker |
-| Tests | Vitest, Playwright for end-to-end smoke tests | |
+| Piece             | Choice                                                                                          | Why                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Build             | Vite + TypeScript                                                                               | Same as fpvjs; fast dev loop                                                                          |
+| 3D                | Three.js (plain, not React Three Fiber)                                                         | fpvjs's most complete adapter (lens, video link, goggles, colliders); full control of the render loop |
+| UI                | React for menus and overlays, on top of the canvas                                              | Menus, settings and leaderboards are normal UI work                                                   |
+| Maps (real world) | MapLibre GL + fpvjs MapLibre adapter                                                            | Already proven in fpvjs                                                                               |
+| Real-world data   | Protomaps basemap (PMTiles with buildings), Terrarium elevation tiles, Open-Meteo for live wind | Open data; PMTiles can be self-hosted cheaply                                                         |
+| Hosting           | Cloudflare Pages (app), R2 (map files, PMTiles), Workers + D1 (leaderboards)                    | Free tiers are generous, and the fpvjs verifier runs in a Worker                                      |
+| Tests             | Vitest, Playwright for end-to-end smoke tests                                                   |                                                                                                       |
 
 ### Map format
 
@@ -178,15 +187,15 @@ Hand-built maps are glTF scenes made in Blender from CC0 kits (Kenney, Quaterniu
 
 ## Order and timing
 
-| When | fpvjs | FPVOnline |
-| --- | --- | --- |
-| Weeks 1–2 | A1 verifiable runs, A5 setups | Phase 0 shell |
-| Weeks 3–5 | A2 challenges | Phase 1 maps and world mode |
-| Weeks 6–7 | A3 bot skill, A4 camera rigs | Phase 2 racing |
-| Weeks 8–9 | 1.1 release | Phase 3 training |
-| Weeks 10–11 | Fixes from app feedback | Phase 4 online |
-| Weeks 12–13 |  | Phase 5 bots and replays |
-| Weeks 14–16 |  | Phase 6 polish, public launch |
+| When        | fpvjs                         | FPVOnline                     |
+| ----------- | ----------------------------- | ----------------------------- |
+| Weeks 1–2   | A1 verifiable runs, A5 setups | Phase 0 shell                 |
+| Weeks 3–5   | A2 challenges                 | Phase 1 maps and world mode   |
+| Weeks 6–7   | A3 bot skill, A4 camera rigs  | Phase 2 racing                |
+| Weeks 8–9   | 1.1 release                   | Phase 3 training              |
+| Weeks 10–11 | Fixes from app feedback       | Phase 4 online                |
+| Weeks 12–13 |                               | Phase 5 bots and replays      |
+| Weeks 14–16 |                               | Phase 6 polish, public launch |
 
 The week counts are elapsed time at a steady pace, not effort estimates. Map art is the part most likely to run long.
 

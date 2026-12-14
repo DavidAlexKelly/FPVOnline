@@ -1,5 +1,70 @@
 # FPVOnline
 
-A browser FPV drone simulator, in the spirit of Liftoff: free flight, racing, training and flying over the real world, with nothing to install. Built on [fpvjs](https://github.com/DavidAlexKelly/fpvjs) (`@fpvdronejs/core`).
+Fly an FPV quad in your browser with your own radio: free flight, time trials against your ghost and bots, a flight school that takes you from never-flown to acro, real-world flying anywhere on Earth, and verified leaderboards.
 
-Status: planning. See [docs/plan.md](docs/plan.md).
+Built on [@fpvdronejs/core](https://www.npmjs.com/package/@fpvdronejs/core) (the physics, flight controller, input, race timing, replays and run verification all come from there).
+
+## What's in it
+
+| Mode              | What you do                                                                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Free flight**   | The Field (an open park) and The Yard (an industrial bando, container canyon and crane). Spawn points, turtle mode, optional live wind.                    |
+| **Race**          | Time trials with a countdown, splits and penalties; race your best ghost or anyone's from the leaderboard; race 1–8 bots of chosen skill.                  |
+| **Flight school** | Four stages, 12 challenges: velocity mode → altitude hold → angle → acro (hover, orbit, split-S, power loop, graduation lap), with stars and unlocks.      |
+| **World**         | Search a place or click the map, then fly over the real terrain with solid 3D buildings and the live wind (Open-Meteo).                                    |
+| **Leaderboards**  | Per course and drone class; all-time, weekly and friends boards. Every run is re-flown on the server before it's accepted.                                 |
+| **Replays**       | Scrub, change speed, seven cameras (FPV, chase, follow, orbit, trackside, cinematic, line of sight), export a Betaflight blackbox log.                     |
+| **Your quad**     | Eight classes, a parts builder, Betaflight `diff all` import, camera angle and FOV, and "share my quad" links. **Tune lab** compares your tune with stock. |
+
+Also: radio setup with a live stick diagram and calibration, keyboard and touch controls, analog/digital video-link looks, FPV lens, goggles (WebXR), captions for sound cues, colour-blind-safe colours, physics in a worker, and anonymous usage counts (no personal data, can be turned off).
+
+## Run it
+
+```sh
+pnpm install
+pnpm dev            # http://localhost:5173
+```
+
+The app builds against the fpvjs source in `../fpvjs` when that folder exists (so library changes show up instantly), otherwise against the installed `@fpvdronejs/core`. Set `FPVJS=npm` to force the package. Until fpvjs 1.1 is on npm, the dependency is `link:../fpvjs`: after publishing, change it to `^1.1.0`.
+
+### Leaderboard server (optional)
+
+```sh
+pnpm db:migrate:local
+pnpm server:dev                              # http://localhost:8787
+VITE_API_URL=http://localhost:8787 pnpm dev
+```
+
+Without `VITE_API_URL` the app works fully offline-first; leaderboard buttons just don't appear.
+
+## Checks
+
+```sh
+pnpm typecheck && pnpm lint && pnpm format:check
+pnpm test          # maps are flyable, school challenges pass, the server verifies real runs and rejects tampered ones
+pnpm build && CHROME_PATH=/usr/bin/google-chrome pnpm e2e   # browser smoke tests, including a full race
+```
+
+## Deploying (Cloudflare)
+
+1. `npx wrangler login`, then `npx wrangler d1 create fpvonline` and put the `database_id` in `server/wrangler.toml`.
+2. `pnpm db:migrate` and `pnpm server:deploy`. Note the Worker's URL. Re-flying a run takes 0.2–1 s of CPU, which needs the Workers Paid plan (the free plan allows 10 ms per request).
+3. Create a Pages project called `fpvonline` and build with `VITE_API_URL=<worker url> pnpm build`, or let `.github/workflows/deploy.yml` do it: add secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and variables `VITE_API_URL` and `CLOUDFLARE_ENABLED=true`.
+4. Set `APP_ORIGIN` in `server/wrangler.toml` to the Pages URL.
+
+## Layout
+
+```
+src/
+  maps/        map layouts as data (props, spawns, courses, wind) → physics world (layout.ts) and 3D scene (scene.ts)
+  game/        Session (renderer, drone, controls, OSD, sound, cameras), modes (free, race, bots, training, replay), worker physics
+  school/      flight-school challenges
+  world/       World mode on MapLibre
+  online/      leaderboard client
+  ui/          React screens
+server/        Cloudflare Worker + D1: run verification, boards, replays, usage counts
+tests/e2e/     Playwright smoke tests
+docs/plan.md   the plan this was built from
+```
+
+Map data © OpenStreetMap contributors (OpenFreeMap tiles), elevation from AWS Terrain Tiles, place search by Photon, weather by Open-Meteo (free for non-commercial use).
