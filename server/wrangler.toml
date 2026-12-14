@@ -17,9 +17,3 @@ binding = "DB"
 database_name = "fpvonline"
 database_id = "00000000-0000-0000-0000-000000000000"
 
-# While fpvjs 1.1 isn't on npm yet, build against the source next to this repo (remove once published).
-[alias]
-"@fpvdronejs/core" = "../../fpvjs/src/index.ts"
-"@fpvdronejs/core/race" = "../../fpvjs/src/race/index.ts"
-"@fpvdronejs/core/collide" = "../../fpvjs/src/collide/index.ts"
-"@fpvdronejs/core/wind" = "../../fpvjs/src/wind/index.ts"

@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@fpvdronejs/core':
-        specifier: link:../fpvjs
-        version: link:../fpvjs
+        specifier: ^1.1.0
+        version: 1.1.0(maplibre-gl@5.24.1)(react@19.3.1)(three@0.170.0)
       maplibre-gl:
         specifier: ^5.0.0
         version: 5.24.1
@@ -710,6 +710,30 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fpvdronejs/core@1.1.0':
+    resolution: {integrity: sha512-d1xqWxvTAXBU5b/R0Ei6wj0puw+16b5ew6hwWfCHMyEJgQV0r53Xvkw3+yU9NZFVW1GCzTLjcxGVUe1owolq3g==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@babylonjs/core': '>=7'
+      '@react-three/fiber': '>=8'
+      mapbox-gl: '>=2'
+      maplibre-gl: '>=4'
+      react: '>=18'
+      three: '>=0.160'
+    peerDependenciesMeta:
+      '@babylonjs/core':
+        optional: true
+      '@react-three/fiber':
+        optional: true
+      mapbox-gl:
+        optional: true
+      maplibre-gl:
+        optional: true
+      react:
+        optional: true
+      three:
+        optional: true
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2643,6 +2667,12 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fpvdronejs/core@1.1.0(maplibre-gl@5.24.1)(react@19.3.1)(three@0.170.0)':
+    optionalDependencies:
+      maplibre-gl: 5.24.1
+      react: 19.3.1
+      three: 0.170.0
 
   '@humanfs/core@0.19.2':
     dependencies:

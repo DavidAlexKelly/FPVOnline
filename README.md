@@ -25,7 +25,7 @@ pnpm install
 pnpm dev            # http://localhost:5173
 ```
 
-The app builds against the fpvjs source in `../fpvjs` when that folder exists (so library changes show up instantly), otherwise against the installed `@fpvdronejs/core`. Set `FPVJS=npm` to force the package. Until fpvjs 1.1 is on npm, the dependency is `link:../fpvjs`: after publishing, change it to `^1.1.0`.
+The app uses `@fpvdronejs/core` from npm. If a checkout of fpvjs sits next to it (`../fpvjs`), it builds against that source instead, so library changes show up instantly; set `FPVJS=npm` to use the package anyway.
 
 ### Leaderboard server (optional)
 

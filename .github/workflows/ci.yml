@@ -9,14 +9,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      # The app builds against fpvjs's source next to it (see fpvjs-paths.mjs) until fpvjs 1.1 is on npm.
       - uses: actions/checkout@v4
         with:
           path: fpvonline
-      - uses: actions/checkout@v4
-        with:
-          repository: DavidAlexKelly/fpvjs
-          path: fpvjs
       - uses: pnpm/action-setup@v4
         with:
           version: 10

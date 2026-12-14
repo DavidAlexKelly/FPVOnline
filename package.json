@@ -16,7 +16,7 @@
     "e2e": "playwright test",
     "server:dev": "wrangler dev --config server/wrangler.toml",
     "server:deploy": "wrangler deploy --config server/wrangler.toml",
-    "server:check": "wrangler deploy --config server/wrangler.toml --dry-run --outdir server/.build",
+    "server:check": "wrangler deploy --config server/wrangler.toml --dry-run --outdir .build",
     "db:migrate:local": "wrangler d1 execute fpvonline --local --file server/schema.sql --config server/wrangler.toml",
     "db:migrate": "wrangler d1 execute fpvonline --remote --file server/schema.sql --config server/wrangler.toml"
   },
@@ -42,7 +42,7 @@
     "wrangler": "^4.50.0"
   },
   "dependencies": {
-    "@fpvdronejs/core": "link:../fpvjs",
+    "@fpvdronejs/core": "^1.1.0",
     "maplibre-gl": "^5.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
