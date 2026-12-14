@@ -2,7 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import type maplibregl from "maplibre-gl";
 import { go } from "../../app/route";
 import { store } from "../../app/store";
-import { createWorldMap, featuredPlaces, flyAt, searchPlaces, type Place, type WorldFlight } from "../../world/world";
+import {
+  createWorldMap,
+  featuredPlaces,
+  flyAt,
+  mapLooks,
+  searchPlaces,
+  styleFor,
+  type MapLook,
+  type Place,
+  type WorldFlight,
+} from "../../world/world";
 import { track } from "../../app/analytics";
 
 /** Pick a place on the real map, then fly there. Esc comes back to the map. */
@@ -17,12 +27,21 @@ export function World() {
   const [state, setState] = useState<"pick" | "loading" | "flying">("pick");
   const [error, setError] = useState<string | null>(null);
   const [windText, setWindText] = useState("");
+  const [look, setLook] = useState<MapLook>(store.get().settings.mapLook);
+  const changeLook = (l: MapLook) => {
+    setLook(l);
+    store.settings({ mapLook: l });
+    map.current?.setStyle(styleFor(l));
+  };
 
   useEffect(() => {
     if (!mapEl.current) return;
     let m: maplibregl.Map;
     try {
-      m = createWorldMap(mapEl.current, undefined, { lowQuality: store.get().settings.lowQuality });
+      m = createWorldMap(mapEl.current, undefined, {
+        lowQuality: store.get().settings.lowQuality,
+        look: store.get().settings.mapLook,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       return;
@@ -109,6 +128,19 @@ export function World() {
             </button>
             <h2>Fly anywhere</h2>
           </div>
+          <div className="segmented" role="radiogroup" aria-label="Map">
+            {mapLooks.map((l) => (
+              <button
+                key={l.id}
+                role="radio"
+                aria-checked={look === l.id}
+                className={look === l.id ? "on" : ""}
+                onClick={() => changeLook(l.id)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
           <input
             placeholder="Search a place…"
             value={query}
@@ -139,6 +171,17 @@ export function World() {
               </button>
             </div>
           )}
+          <label>
+            3D buildings drawn up to
+            <select
+              defaultValue={store.get().settings.buildingDistance}
+              onChange={(e) => store.settings({ buildingDistance: e.target.value as "near" | "medium" | "far" })}
+            >
+              <option value="near">350 m (fastest)</option>
+              <option value="medium">700 m</option>
+              <option value="far">As far as the map loads</option>
+            </select>
+          </label>
           <label className="check">
             <input
               type="checkbox"

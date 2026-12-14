@@ -25,15 +25,81 @@ import { createPilotInput, type PilotInput } from "../game/input";
 import { GAME_EFFECTS } from "../game/effects";
 
 /**
- * Map data, all free without an account: OpenFreeMap's vector style (with 3D buildings) and AWS Terrain Tiles.
- * Set VITE_MAPTILER_KEY to use MapTiler instead (free tier, needs a key), or VITE_MAP_STYLE for any MapLibre style.
+ * Map looks, all free without an account: Esri World Imagery for satellite (with OpenFreeMap's buildings on top,
+ * so they're still 3D and solid), and OpenFreeMap's vector styles. Elevation from AWS Terrain Tiles.
+ * Set VITE_MAPTILER_KEY to use MapTiler's satellite and streets instead (free tier, needs a key), or
+ * VITE_MAP_STYLE to replace the streets style with any MapLibre style.
  */
 const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY;
-export const STYLE_URL =
-  import.meta.env.VITE_MAP_STYLE ??
-  (MAPTILER_KEY
-    ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`
-    : "https://tiles.openfreemap.org/styles/liberty");
+
+export type MapLook = "satellite" | "streets" | "light";
+export const mapLooks: { id: MapLook; label: string }[] = [
+  { id: "satellite", label: "Satellite" },
+  { id: "streets", label: "Streets" },
+  { id: "light", label: "Light" },
+];
+
+const OPENFREEMAP = "https://tiles.openfreemap.org";
+
+/** Satellite imagery with OpenFreeMap buildings extruded over it (and road and place names, faintly). */
+function satelliteStyle(): maplibregl.StyleSpecification {
+  const imagery = MAPTILER_KEY
+    ? {
+        tiles: [`https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`],
+        attribution: "© MapTiler © Maxar",
+      }
+    : {
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+        attribution: "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+      };
+  return {
+    version: 8,
+    glyphs: `${OPENFREEMAP}/fonts/{fontstack}/{range}.pbf`,
+    sources: {
+      imagery: { type: "raster", tileSize: 256, maxzoom: 19, ...imagery },
+      openmaptiles: { type: "vector", url: `${OPENFREEMAP}/planet`, attribution: "© OpenStreetMap contributors" },
+    },
+    layers: [
+      { id: "imagery", type: "raster", source: "imagery" },
+      {
+        id: "building-3d",
+        type: "fill-extrusion",
+        source: "openmaptiles",
+        "source-layer": "building",
+        minzoom: 14,
+        filter: ["!=", ["get", "hide_3d"], true],
+        paint: {
+          "fill-extrusion-color": "#d9d4cb",
+          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.85,
+        },
+      },
+      {
+        id: "place-labels",
+        type: "symbol",
+        source: "openmaptiles",
+        "source-layer": "place",
+        layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 13 },
+        paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.7)", "text-halo-width": 1.2 },
+      },
+    ],
+  };
+}
+
+export function styleFor(look: MapLook): string | maplibregl.StyleSpecification {
+  if (look === "satellite") return satelliteStyle();
+  if (look === "light")
+    return MAPTILER_KEY
+      ? `https://api.maptiler.com/maps/dataviz/style.json?key=${MAPTILER_KEY}`
+      : `${OPENFREEMAP}/styles/positron`;
+  return (
+    import.meta.env.VITE_MAP_STYLE ??
+    (MAPTILER_KEY
+      ? `https://api.maptiler.com/maps/streets-v2/style.json?key=${MAPTILER_KEY}`
+      : `${OPENFREEMAP}/styles/liberty`)
+  );
+}
 
 /** Used if the main style can't be loaded: plain OpenStreetMap tiles (no 3D buildings). */
 const FALLBACK_STYLE: maplibregl.StyleSpecification = {
@@ -109,13 +175,13 @@ export async function liveWind(lng: number, lat: number): Promise<WeatherOptions
 export function createWorldMap(
   container: HTMLElement,
   center: Place = featuredPlaces[0]!,
-  options: { lowQuality?: boolean } = {},
+  options: { lowQuality?: boolean; look?: MapLook } = {},
 ): maplibregl.Map {
   const map = new maplibregl.Map({
     container,
     // Full Retina resolution costs 4× the pixels: cap it (the FPV picture is soft anyway).
     pixelRatio: Math.min(devicePixelRatio, options.lowQuality ? 1 : 1.5),
-    style: STYLE_URL,
+    style: styleFor(options.look ?? "satellite"),
     center: [center.lng, center.lat],
     zoom: 13,
     pitch: 45,

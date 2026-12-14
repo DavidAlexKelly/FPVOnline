@@ -33,6 +33,8 @@ export interface Settings {
   captions: boolean;
   /** Anonymous usage counts (no personal data). */
   analytics: boolean;
+  /** World mode's map look. */
+  mapLook: "satellite" | "streets" | "light";
   /** How far away 3D buildings are drawn in World mode. */
   buildingDistance: "near" | "medium" | "far";
   /** Friends leaderboard code (runs you submit also show on that board). */
@@ -79,6 +81,7 @@ export const defaultSettings: Settings = {
   analytics: true,
   group: "",
   buildingDistance: "medium",
+  mapLook: "satellite",
 };
 
 const KEY = "fpvonline.profile";

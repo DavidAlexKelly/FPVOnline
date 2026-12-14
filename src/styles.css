@@ -633,3 +633,22 @@ table.board {
     transition: none !important;
   }
 }
+
+.segmented {
+  display: flex;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.segmented button {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  padding: 7px 8px;
+}
+.segmented button.on {
+  background: var(--accent);
+  color: #160b05;
+  font-weight: 600;
+}
