@@ -1,3 +1,6 @@
+allowBuilds:
+  esbuild: set this to true or false
+  workerd: set this to true or false
 # Only install package versions that have been public for at least two days (a supply-chain safety margin, and
 # what newer pnpm versions require by default).
 minimumReleaseAge: 2880
