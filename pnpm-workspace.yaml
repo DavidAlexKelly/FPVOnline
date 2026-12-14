@@ -1,2 +1,6 @@
+# Only install package versions that have been public for at least two days (a supply-chain safety margin, and
+# what newer pnpm versions require by default).
+minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
-  - '@fpvdronejs/core@1.1.0'
+  # Our own library: trusted as soon as it's published.
+  - "@fpvdronejs/core"
