@@ -69,10 +69,10 @@ function satelliteStyle(): maplibregl.StyleSpecification {
         minzoom: 14,
         filter: ["!=", ["get", "hide_3d"], true],
         paint: {
-          "fill-extrusion-color": "#d9d4cb",
+          "fill-extrusion-color": "#b3aea6",
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.85,
+          "fill-extrusion-opacity": 1,
         },
       },
       {
