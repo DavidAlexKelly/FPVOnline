@@ -67,4 +67,6 @@ tests/e2e/     Playwright smoke tests
 docs/plan.md   the plan this was built from
 ```
 
+World mode's map needs no account: OpenFreeMap vector tiles, falling back to OpenStreetMap raster tiles if they can't load. To use MapTiler instead (free tier, needs a key), set `VITE_MAPTILER_KEY`; any other MapLibre style works with `VITE_MAP_STYLE`.
+
 Map data © OpenStreetMap contributors (OpenFreeMap tiles), elevation from AWS Terrain Tiles, place search by Photon, weather by Open-Meteo (free for non-commercial use).
