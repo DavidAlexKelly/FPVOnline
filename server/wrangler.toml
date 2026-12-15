@@ -20,4 +20,4 @@ bucket_name = "fpvonline-storage"
 [[d1_databases]]
 binding = "DB"
 database_name = "fpvonline"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "7bdf865c-b8e9-4c71-851a-648517830b19"
