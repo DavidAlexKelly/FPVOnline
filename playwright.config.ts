@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 120_000,
   use: {
-    baseURL: "http://localhost:4173",
+    baseURL: "http://localhost:4173/fpvonline/",
     viewport: { width: 1280, height: 720 },
     launchOptions: {
       ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),

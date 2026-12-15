@@ -47,12 +47,14 @@ pnpm test          # maps are flyable, school challenges pass, the server verifi
 pnpm build && CHROME_PATH=/usr/bin/google-chrome pnpm e2e   # browser smoke tests, including a full race
 ```
 
-## Deploying (Cloudflare)
+## Deploying
 
-1. `npx wrangler login`, then `npx wrangler d1 create fpvonline` and put the `database_id` in `server/wrangler.toml`.
-2. `pnpm db:migrate` and `pnpm server:deploy`. Note the Worker's URL. Re-flying a run takes 0.2–1 s of CPU, which needs the Workers Paid plan (the free plan allows 10 ms per request).
-3. Create a Pages project called `fpvonline` and build with `VITE_API_URL=<worker url> pnpm build`, or let `.github/workflows/deploy.yml` do it: add secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and variables `VITE_API_URL` and `CLOUDFLARE_ENABLED=true`.
-4. Set `APP_ORIGIN` in `server/wrangler.toml` to the Pages URL.
+The app is served at **davidzarragakelly.com/fpvonline/**: it's its own Vercel project, built under `/fpvonline/` (`vite.config.ts`), and the personal site's `vercel.json` passes that path on to it. The leaderboard server is a Cloudflare Worker.
+
+1. Worker: `npx wrangler login`, then `npx wrangler d1 create fpvonline` and put the `database_id` in `server/wrangler.toml`. `pnpm db:migrate` and `pnpm server:deploy`, and note the Worker's URL. Re-flying a run takes 0.2–1 s of CPU, which needs the Workers Paid plan (the free plan allows 10 ms per request). To redeploy it on every push to main, add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and variable `CLOUDFLARE_ENABLED=true` (`.github/workflows/deploy.yml`).
+2. App: import this repo as a Vercel project named `fpvonline` (framework preset: Other; `vercel.json` sets the build) and add the environment variable `VITE_API_URL=<worker url>`. It answers at `fpvonline.vercel.app/fpvonline/`.
+3. Personal site: its `vercel.json` sends `/fpvonline/*` to `https://fpvonline.vercel.app/fpvonline/*`. If Vercel gave the project a different address, change it there.
+4. Optional: set `APP_ORIGIN` in `server/wrangler.toml` to `https://davidzarragakelly.com` so only the site can call the API.
 5. Track creator storage: `npx wrangler r2 bucket create fpvonline-storage` (published real-world tracks keep their baked terrain and buildings there), and `npx wrangler secret put ADMIN_TOKEN --config server/wrangler.toml` to be able to hide tracks (`POST /api/admin/tracks/<id>/hide` with `Authorization: Bearer <token>`). Tracks hide themselves after 5 reports.
 
 **Until @fpvdronejs/core 1.2 is on npm** the app and Worker build against a sibling `../fpvjs` checkout (CI checks it out; `server/wrangler.toml` has an `[alias]` block). After publishing 1.2: bump the dependency to `^1.2.0`, delete the `[alias]` block and the fpvjs checkout steps in `.github/workflows/`.

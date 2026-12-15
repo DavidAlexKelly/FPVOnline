@@ -19,7 +19,7 @@ async function open(page: Page, path: string, onboarded = true) {
 }
 
 test("first visit goes to onboarding", async ({ page }) => {
-  const errors = await open(page, "/", false);
+  const errors = await open(page, "./", false);
   await expect(page.getByText("Welcome to FPV")).toBeVisible();
   await page.getByText("Set up my radio").click();
   await expect(page.getByText("No radio yet")).toBeVisible();
@@ -27,19 +27,19 @@ test("first visit goes to onboarding", async ({ page }) => {
 });
 
 test("menu, school and settings render", async ({ page }) => {
-  const errors = await open(page, "/");
+  const errors = await open(page, "./");
   await expect(page.getByRole("button", { name: /Free flight/ })).toBeVisible();
   await page.getByRole("button", { name: /Flight school/ }).click();
   await expect(page.getByText("1 · First flights")).toBeVisible();
-  await page.goto("/#/settings");
+  await page.goto("./#/settings");
   await expect(page.getByText("Pilot name")).toBeVisible();
-  await page.goto("/#/drone");
+  await page.goto("./#/drone");
   await expect(page.getByText('5" race')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test("free flight: arm, climb and reset with the keyboard", async ({ page }) => {
-  const errors = await open(page, "/?debug#/free/field");
+  const errors = await open(page, "./?debug#/free/field");
   await page.waitForFunction(() => "fpvonline" in window);
   await page.keyboard.press("Space");
   await page.keyboard.down("KeyW");
@@ -62,7 +62,7 @@ test("free flight: arm, climb and reset with the keyboard", async ({ page }) => 
 });
 
 test("a full time trial ends on the results screen", async ({ page }) => {
-  const errors = await open(page, "/?debug#/race/field/tree-slalom");
+  const errors = await open(page, "./?debug#/race/field/tree-slalom");
   await page.waitForFunction(() => "fpvonline" in window);
   await page.evaluate(() =>
     (window as unknown as { fpvonline: { autopilot(s: number): Promise<boolean> } }).fpvonline.autopilot(12),
@@ -74,7 +74,7 @@ test("a full time trial ends on the results screen", async ({ page }) => {
 
 test("the track editor places gates, bot-tests them and test-flies", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("fpvonline.editorTutorial", "1"));
-  const errors = await open(page, "/?debug#/create");
+  const errors = await open(page, "./?debug#/create");
   await page.getByText("Figure 8").click();
   await expect(page.locator(".editor-gates .chip")).toHaveCount(7, { timeout: 20_000 });
   await page.getByRole("button", { name: "Bot test" }).click();
