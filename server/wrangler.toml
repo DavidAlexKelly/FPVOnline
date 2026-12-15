@@ -21,12 +21,3 @@ bucket_name = "fpvonline-storage"
 binding = "DB"
 database_name = "fpvonline"
 database_id = "00000000-0000-0000-0000-000000000000"
-
-
-# Until @fpvdronejs/core 1.2 is on npm, build against the fpvjs source next to this repo. Remove after publishing.
-[alias]
-"@fpvdronejs/core" = "../../fpvjs/src/index.ts"
-"@fpvdronejs/core/race" = "../../fpvjs/src/race/index.ts"
-"@fpvdronejs/core/collide" = "../../fpvjs/src/collide/index.ts"
-"@fpvdronejs/core/wind" = "../../fpvjs/src/wind/index.ts"
-"@fpvdronejs/core/autopilot" = "../../fpvjs/src/autopilot/index.ts"

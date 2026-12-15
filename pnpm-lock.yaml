@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@fpvdronejs/core':
-        specifier: ^1.1.0
-        version: 1.1.0(maplibre-gl@5.24.1)(react@19.3.1)(three@0.170.0)
+        specifier: ^1.2.0
+        version: 1.2.0(maplibre-gl@5.24.1)(react@19.3.1)(three@0.170.0)
       '@maplibre/maplibre-gl-style-spec':
         specifier: ^24.10.0
         version: 24.10.0
@@ -717,8 +717,8 @@ packages:
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@fpvdronejs/core@1.1.0':
-    resolution: {integrity: sha512-d1xqWxvTAXBU5b/R0Ei6wj0puw+16b5ew6hwWfCHMyEJgQV0r53Xvkw3+yU9NZFVW1GCzTLjcxGVUe1owolq3g==}
+  '@fpvdronejs/core@1.2.0':
+    resolution: {integrity: sha512-KjsM0EfnSvKWDTrTY4CCconCKBY/FqOJJX17yXGq+UkUjhlMBVfLL1OtqcYdcBEenTNWbxJyABcNAKEIoa3S5w==}
     engines: {node: '>=18'}
     peerDependencies:
       '@babylonjs/core': '>=7'
@@ -2674,7 +2674,7 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
-  '@fpvdronejs/core@1.1.0(maplibre-gl@5.24.1)(react@19.3.1)(three@0.170.0)':
+  '@fpvdronejs/core@1.2.0(maplibre-gl@5.24.1)(react@19.3.1)(three@0.170.0)':
     optionalDependencies:
       maplibre-gl: 5.24.1
       react: 19.3.1

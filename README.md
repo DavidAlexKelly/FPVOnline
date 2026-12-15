@@ -57,8 +57,6 @@ The app is served at **davidzarragakelly.com/fpvonline/**: it's its own Vercel p
 4. Optional: set `APP_ORIGIN` in `server/wrangler.toml` to `https://davidzarragakelly.com` so only the site can call the API.
 5. Track creator storage: `npx wrangler r2 bucket create fpvonline-storage` (published real-world tracks keep their baked terrain and buildings there), and `npx wrangler secret put ADMIN_TOKEN --config server/wrangler.toml` to be able to hide tracks (`POST /api/admin/tracks/<id>/hide` with `Authorization: Bearer <token>`). Tracks hide themselves after 5 reports.
 
-**Until @fpvdronejs/core 1.2 is on npm** the app and Worker build against a sibling `../fpvjs` checkout (CI checks it out; `server/wrangler.toml` has an `[alias]` block). After publishing 1.2: bump the dependency to `^1.2.0`, delete the `[alias]` block and the fpvjs checkout steps in `.github/workflows/`.
-
 Physics version 2 (from fpvjs 1.2) means runs recorded on version 1 no longer verify; boards start fresh.
 
 ## Layout
