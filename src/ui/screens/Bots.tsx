@@ -31,6 +31,10 @@ export function Bots(props: { trackId: string; count: number; skill: number }) {
           course: loaded.track.course,
           count: props.count,
           skill: spread,
+          // "Run physics in a worker" also moves the bots off the page (they then fly through you).
+          ...(p.settings.workerPhysics
+            ? { worker: { track: loaded.track, ...(loaded.baked ? { baked: loaded.baked } : {}) } }
+            : {}),
           onFinish: (place, time, field) => setResult({ place, time, field }),
         });
         return { session, mode };

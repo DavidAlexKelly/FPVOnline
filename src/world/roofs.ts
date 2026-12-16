@@ -18,6 +18,8 @@ const BUILDINGS_LAYER = "building-3d";
 const ZOOM = 17;
 /** Most buildings coloured at once, nearest first. */
 const MAX_BUILDINGS = 8000;
+/** While flying: roof caps only close by (far roofs are a few pixels; each cap is another extruded building). */
+export const FLYING_ROOFS = { radius: 250, max: 2500 };
 /** Roof cap thickness, metres. */
 const CAP = 0.25;
 /** Colour buildings within this distance of the view's centre, metres. */
@@ -26,6 +28,8 @@ const RADIUS = 900;
 type Pixels = { data: Uint8ClampedArray; size: number } | null;
 
 export interface RoofPainter {
+  /** Paint roofs within `radius` metres, at most `max` buildings (defaults: 900 m, 8000). Repaints. */
+  setRange(radius?: number, max?: number): void;
   /** Recolour around the map's centre if it has moved far enough (cheap to call often). */
   refresh(force?: boolean): void;
   dispose(): void;
@@ -116,6 +120,8 @@ export function createRoofPainter(
     map.querySourceFeatures("openmaptiles", { sourceLayer: "building" }),
 ): RoofPainter {
   const tiles = new Map<string, Promise<Pixels>>();
+  let radius = RADIUS;
+  let maxBuildings = MAX_BUILDINGS;
   let centre: [number, number] | null = null;
   let running = false;
   let pending = false;
@@ -151,10 +157,10 @@ export function createRoofPainter(
       if (seen.has(key)) continue;
       seen.add(key);
       const d = Math.hypot((c[0] - at[0]) * kx, (c[1] - at[1]) * ky);
-      if (d <= RADIUS) near.push({ f, c, d });
+      if (d <= radius) near.push({ f, c, d });
     }
     near.sort((a, b) => a.d - b.d);
-    near.length = Math.min(near.length, MAX_BUILDINGS);
+    near.length = Math.min(near.length, maxBuildings);
     const out: Feature[] = [];
     // Group by imagery tile so each tile is fetched once.
     const byTile = new Map<string, typeof near>();
@@ -189,7 +195,7 @@ export function createRoofPainter(
     const now = performance.now();
     if (!force && centre) {
       const moved = Math.hypot((c.lng - centre[0]) * 111_320 * Math.cos(c.lat * DEG), (c.lat - centre[1]) * 110_540);
-      if (moved < RADIUS / 3 || now - lastRun < 1500) return;
+      if (moved < radius / 3 || now - lastRun < 1500) return;
     }
     if (running) {
       pending = true;
@@ -225,6 +231,11 @@ export function createRoofPainter(
 
   return {
     refresh,
+    setRange(r = RADIUS, max = MAX_BUILDINGS) {
+      radius = r;
+      maxBuildings = max;
+      refresh(true);
+    },
     dispose() {
       disposed = true;
       clearTimeout(settle);

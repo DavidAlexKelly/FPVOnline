@@ -150,10 +150,11 @@ export function Settings() {
           </select>
         </label>
         <Toggle k="lowQuality" label="Low quality" hint="no shadows, lower resolution: for older laptops" />
+        <Toggle k="showPerf" label="Show performance" hint="frame time, draw calls and more while flying (F3)" />
         <Toggle
           k="workerPhysics"
           label="Physics in a background thread"
-          hint="free flight only; smoother on busy machines"
+          hint="free flight, and race bots (which then fly through you); smoother on busy machines"
         />
       </section>
       <section className="panel">

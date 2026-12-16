@@ -20,6 +20,8 @@ Built on [@fpvdronejs/core](https://www.npmjs.com/package/@fpvdronejs/core) (the
 
 Also: radio setup with a live stick diagram and calibration, keyboard and touch controls, analog/digital video-link looks, FPV lens, goggles (WebXR), captions for sound cues, colour-blind-safe colours, physics in a worker, and anonymous usage counts (no personal data, can be turned off).
 
+**Performance:** press **F3** (or Settings → Show performance) for frame time, the CPU time of each part of the frame, and draw calls. "Physics in a background thread" also flies race bots off the page; they then fly through you instead of bumping into you.
+
 ## Run it
 
 ```sh

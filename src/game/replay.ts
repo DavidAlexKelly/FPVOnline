@@ -10,6 +10,7 @@ import {
   type Replay,
 } from "@fpvdronejs/core/race";
 import { buildTrackWorld, slugify } from "../tracks";
+import { prepareTrackSession } from "./trackSession";
 import { loadTrack, type LoadedTrack } from "../tracks/client";
 
 export interface ReplayContext {
@@ -28,6 +29,7 @@ export async function replayContext(bytes: Uint8Array): Promise<ReplayContext | 
         ? `${info.map}/${slugify(info.course)}`
         : "";
   const loaded = id ? await loadTrack(id) : null;
+  await prepareTrackSession(loaded);
   return loaded ? { replay, loaded } : null;
 }
 

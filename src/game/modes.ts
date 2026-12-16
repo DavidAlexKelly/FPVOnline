@@ -16,8 +16,9 @@ import {
   type RaceSession,
   type Replay,
 } from "@fpvdronejs/core/race";
-import { createBotPack, type BotPack } from "@fpvdronejs/core/autopilot";
-import { createDroneContacts } from "@fpvdronejs/core/collide";
+import { createDroneContacts, type ColliderData } from "@fpvdronejs/core/collide";
+import { localBotField, workerBotField, type BotField } from "./botField";
+import type { Track } from "../tracks";
 import { createChallenge, type Challenge } from "@fpvdronejs/core/challenge";
 import { createAssist, type Assist } from "@fpvdronejs/core/assist";
 import type { RaceHost, Session, Puppet } from "./session";
@@ -244,6 +245,11 @@ export interface BotRaceOptions {
   course: Course;
   count: number;
   skill: [number, number];
+  /**
+   * Fly the bots in a worker (frees the page; they then fly through the player instead of bumping into them).
+   * Needs the track, to build the same world there.
+   */
+  worker?: { track: Track; baked?: ColliderData };
   onFinish(place: number, time: number, field: { name: string; time: number | null }[]): void;
 }
 
@@ -251,7 +257,7 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
   const drone = session.drone;
   const course = options.course;
   const pilotSource = drone.input!;
-  let pack: BotPack | null = null;
+  let field: BotField | null = null;
   let contacts: ReturnType<typeof createDroneContacts> | null = null;
   let race: RaceSession | null = null;
   let meshes: Puppet[] = [];
@@ -264,28 +270,32 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
   drone.input = countdownGate(pilotSource, () => phase === "go" || phase === "finished");
 
   const setup = () => {
-    pack?.dispose();
+    field?.dispose();
     contacts?.dispose();
+    contacts = null;
     race?.dispose();
     meshes.forEach((m) => m.dispose());
     finishOrder = [];
     phase = "grid";
     lastBeep = -1;
     race = createRace(drone, course);
-    pack = createBotPack(course, options.count, {
+    const fieldOptions = {
+      course,
+      count: options.count,
       skill: options.skill,
       seed: seed++,
-      drone: { world: session.drone.world, effects: { battery: true, propwash: 1, groundEffect: true } },
-    });
+      world: session.drone.world,
+    };
+    const f = (field = options.worker
+      ? workerBotField({ ...fieldOptions, ...options.worker })
+      : localBotField(fieldOptions));
     // The player starts at the front; the bots on the grid behind.
     drone.reset(startSpawn(course));
-    contacts = createDroneContacts([drone, ...pack.bots.map((b) => b.drone)]);
-    meshes = pack.bots.map((b, i) =>
-      session.puppet(b.drone.model, { color: [0xff6b6b, 0x6aa7ff, 0xffd166, 0x5fd08f, 0xc77dff][i % 5]! }),
+    if (f.drones.length) contacts = createDroneContacts([drone, ...f.drones]);
+    meshes = f.models.map((model, i) =>
+      session.puppet(model, { color: [0xff6b6b, 0x6aa7ff, 0xffd166, 0x5fd08f, 0xc77dff][i % 5]! }),
     );
-    for (const b of pack.bots) {
-      b.race.on("finish", () => finishOrder.push(b.name));
-    }
+    f.onFinish((i) => finishOrder.push(f.names[i]!));
     race.on("finish", (e) => {
       phase = "finished";
       finishOrder.push("You");
@@ -295,9 +305,7 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
       options.onFinish(
         place,
         e.totalTime,
-        pack!
-          .standings()
-          .map((b) => ({ name: b.name, time: b.race.state.status === "finished" ? b.race.state.elapsed : null })),
+        f.standings().map((i) => ({ name: f.names[i]!, time: f.finishTime(i) })),
       );
     });
     race.on("missedGate", (e) => session.flash(`MISSED ${e.gateId.toUpperCase()}`));
@@ -306,7 +314,7 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
   const check = onResetSwitch(drone, setup);
   const off = session.addFrameHook((dt) => {
     check();
-    if (!pack || !race) return;
+    if (!field || !race) return;
     session.setActiveGate(race.state.nextGate);
     const t = drone.state.time;
     if (phase === "grid" && drone.state.armed) {
@@ -325,8 +333,8 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
       }
     }
     // Bots wait on the grid until GO.
-    if (phase === "go" || phase === "finished") pack.step(dt);
-    pack.bots.forEach((b, i) => meshes[i]!.setPose(b.drone.pose()));
+    if (phase === "go" || phase === "finished") field.step(dt);
+    meshes.forEach((m, i) => m.setPose(field!.pose(i)));
   });
   session.osdExtras = () => {
     const s = race?.state;
@@ -350,11 +358,10 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
         finished: race!.state.status === "finished",
       };
       const all = [
-        ...pack!.bots.map((b) => ({
-          name: b.name,
-          lap: b.race.state.lap,
-          gate: b.race.state.nextGate,
-          finished: b.race.state.status === "finished",
+        ...field!.names.map((name, i) => ({
+          name,
+          ...field!.progress(i),
+          finished: field!.finishTime(i) !== null,
         })),
         you,
       ];
@@ -377,7 +384,7 @@ export function botRace(session: RaceHost, options: BotRaceOptions): Mode {
     restart: setup,
     dispose() {
       off();
-      pack?.dispose();
+      field?.dispose();
       contacts?.dispose();
       race?.dispose();
       meshes.forEach((m) => m.dispose());

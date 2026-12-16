@@ -5,7 +5,7 @@ import { freeFlight } from "../../game/modes";
 import { Session } from "../../game/session";
 import { FlightView } from "../FlightView";
 import { track } from "../../app/analytics";
-import { liveWind } from "../../world/world";
+import { liveWind } from "../../world/weather";
 
 /** Free flight on a hand-built map: no clock, any spawn, live weather if you like. */
 export function Free({ mapId }: { mapId: string }) {

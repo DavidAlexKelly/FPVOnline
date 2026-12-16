@@ -9,6 +9,7 @@ import { createDrone, type CameraView, type Drone, type DroneModel, type Quat, t
 import { attachMapLibre, createFloatingFrame, type MapFlight } from "@fpvdronejs/core/maplibre";
 import { createThreeLayer, type ThreeLayer } from "@fpvdronejs/core/maplibre-three";
 import { createModelMesh } from "@fpvdronejs/core/three";
+import { createPerfMeter, type PerfMeter } from "./perf";
 import { createOsd, type Osd, type OsdExtras } from "@fpvdronejs/core/osd";
 import { createMotorAudio, type MotorAudio } from "@fpvdronejs/core/audio";
 import { resolveCourse } from "@fpvdronejs/core/race";
@@ -17,7 +18,7 @@ import type { ColliderData } from "@fpvdronejs/core/collide";
 import type { Settings } from "../app/store";
 import { buildTrackWorld, type Track } from "../tracks";
 import { buildProps } from "../maps/scene";
-import { enableTerrain, paintRoofs, styleFor } from "../world/world";
+import { buildingDistances, enableTerrain, lightenMap, paintRoofs, styleFor } from "../world/world";
 import { createPilotInput, type PilotInput } from "./input";
 import { GAME_EFFECTS } from "./effects";
 import { startSpawn, type FlightSession, type FrameHook, type Puppet, type ViewName } from "./session";
@@ -44,6 +45,8 @@ export class WorldRaceSession implements FlightSession {
   private layer: ThreeLayer | null = null;
   private flight: MapFlight | null = null;
   private readonly osd: Osd;
+  private readonly perf: PerfMeter;
+  private lighter: ReturnType<typeof lightenMap> | null = null;
   private readonly audio: MotorAudio;
   private readonly hooks = new Set<FrameHook>();
   private readonly frameRef = createFloatingFrame(0, 0);
@@ -98,9 +101,8 @@ export class WorldRaceSession implements FlightSession {
     this.map.on("style.load", () => {
       if (this.disposed) return;
       enableTerrain(this.map);
-      // Labels cost a lot while the camera moves; the race doesn't need them.
-      for (const l of this.map.getStyle().layers ?? [])
-        if (l.type === "symbol") this.map.setLayoutProperty(l.id, "visibility", "none");
+      // As in World mode: buildings by distance (tall ones further), roof caps close by, no labels.
+      this.lighter = lightenMap(this.map, buildingDistances[settings.buildingDistance]);
       if (!this.layer) {
         this.layer = createThreeLayer({
           drone: this.drone,
@@ -118,6 +120,7 @@ export class WorldRaceSession implements FlightSession {
       }
     });
     this.osd = createOsd(host);
+    this.perf = createPerfMeter(host);
     this.audio = createMotorAudio(this.drone, { volume: settings.sound });
     if (settings.sound > 0) void this.audio.start().catch(() => undefined);
   }
@@ -174,9 +177,20 @@ export class WorldRaceSession implements FlightSession {
     if (this.disposed) return;
     const dt = this.last ? Math.min((now - this.last) / 1000, 0.1) : 0;
     this.last = now;
+    const perf = this.perf;
+    perf.begin("physics");
     if (!this.paused) this.drone.step(dt * this.timeScale);
+    perf.end("physics");
+    perf.begin("game");
     for (const h of this.hooks) h(this.paused ? 0 : dt, now);
+    perf.end("game");
+    perf.begin("camera");
     this.flight?.update();
+    if (this.flight && this.lighter) {
+      const [lng, lat] = this.flight.geoPosition();
+      this.lighter.update(lng, lat);
+    }
+    perf.end("camera");
     this.layer?.setDroneVisible(this.view !== "fpv");
     this.audio.update();
     if (this.settings.osd) {
@@ -184,6 +198,7 @@ export class WorldRaceSession implements FlightSession {
       const flash = now < this.flashUntil ? this.flashText : "";
       this.osd.update(this.drone.state, { ...extras, warning: flash || extras.warning || "" });
     }
+    perf.frame(now, { extra: { map: "MapLibre" } });
     this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -195,6 +210,7 @@ export class WorldRaceSession implements FlightSession {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    this.perf.dispose();
     this.hooks.clear();
     this.flight?.detach();
     this.audio.dispose();

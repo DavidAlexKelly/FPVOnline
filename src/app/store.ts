@@ -27,6 +27,8 @@ export interface Settings {
   workerPhysics: boolean;
   /** Lower quality: no shadows, lower resolution. */
   lowQuality: boolean;
+  /** Performance overlay (F3). */
+  showPerf: boolean;
   /** Colour-blind-safe gate and UI colours. */
   colourSafe: boolean;
   /** On-screen captions for sound cues. */
@@ -76,6 +78,7 @@ export const defaultSettings: Settings = {
   liveWind: false,
   workerPhysics: false,
   lowQuality: false,
+  showPerf: false,
   colourSafe: false,
   captions: false,
   analytics: true,

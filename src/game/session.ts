@@ -29,6 +29,7 @@ import { createPilotInput, type PilotInput } from "./input";
 import { connectDrone, type RemoteDrone } from "@fpvdronejs/core/worker";
 import type { DroneEvents, DroneModel, InputFrame, Quat, Vec3 } from "@fpvdronejs/core";
 import type { PhysicsInit } from "./physics.worker";
+import { createPerfMeter, type PerfMeter } from "./perf";
 import { cue } from "./cues";
 
 import { GAME_EFFECTS } from "./effects";
@@ -124,6 +125,8 @@ export class Session implements FlightSession {
   readonly remote: RemoteDrone | null = null;
   private worker: Worker | null = null;
   private lastPilotFrame: InputFrame | null = null;
+  private readonly perf: PerfMeter;
+  private frameCount = 0;
 
   constructor(options: SessionOptions) {
     const { host, map, settings } = options;
@@ -131,14 +134,20 @@ export class Session implements FlightSession {
     this.course = options.course;
     this.layout = map;
     this.renderer = new THREE.WebGLRenderer({ antialias: !settings.lowQuality, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(settings.lowQuality ? 1 : Math.min(devicePixelRatio, 2));
+    // Full Retina resolution is 4× the pixels of 1×; 1.5× looks the same in a moving FPV picture.
+    this.renderer.setPixelRatio(settings.lowQuality ? 1 : Math.min(devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = !settings.lowQuality;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Plain PCF (soft shadows sample many more texels), redrawn every other frame (see frame()).
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.domElement.className = "game-canvas";
+    // Several passes draw each frame (lens, video link): count them all, reset once per frame.
+    this.renderer.info.autoReset = false;
     host.appendChild(this.renderer.domElement);
+    this.perf = createPerfMeter(host);
 
     this.map = buildMapScene(map, options.course, this.scene);
     this.scene.add(this.map.root);
@@ -350,11 +359,15 @@ export class Session implements FlightSession {
     if (this.disposed) return;
     const dt = this.last ? Math.min((now - this.last) / 1000, 0.1) : 0;
     this.last = now;
+    const perf = this.perf;
+    perf.begin("physics");
     if (this.remote) {
       if (!this.paused) this.remote.step(dt);
       const st = this.remote.state;
       if (st) mirrorState(this.drone, st);
     } else if (!this.paused) this.drone.step(dt * this.timeScale);
+    perf.end("physics");
+    perf.begin("game");
     for (const h of this.hooks) h(this.paused ? 0 : dt, now);
 
     const pose = this.drone.pose();
@@ -370,6 +383,10 @@ export class Session implements FlightSession {
     this.wind?.update(pose.position, this.drone.state.time, dt);
     this.audio.update();
 
+    perf.end("game");
+    perf.begin("render");
+    this.renderer.info.reset();
+    this.renderer.shadowMap.needsUpdate = (this.frameCount++ & 1) === 0;
     const fpv = this.view === "fpv";
     if (!this.goggles.render(this.scene, now)) {
       if (fpv && this.settings.video !== "clean") {
@@ -382,12 +399,21 @@ export class Session implements FlightSession {
       } else if (fpv && this.lens.enabled) this.lens.render(this.scene, this.camera);
       else this.renderer.render(this.scene, this.camera);
     }
+    perf.end("render");
 
+    perf.begin("osd");
     if (this.settings.osd) {
       const extras = this.osdExtras();
       const flash = now < this.flashUntil ? this.flashText : "";
       this.osd.update(this.drone.state, { ...extras, warning: flash || extras.warning || "" });
     } else this.osd.update(this.drone.state, { warning: "" });
+    perf.end("osd");
+    const info = this.renderer.info;
+    perf.frame(now, {
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      extra: { physics: this.remote ? "worker" : "main", geoms: info.memory.geometries },
+    });
   }
 
   /** Drive `frame` from the renderer's loop (works in and out of VR). */
@@ -403,6 +429,7 @@ export class Session implements FlightSession {
     if (this.disposed) return;
     this.disposed = true;
     this.stop();
+    this.perf.dispose();
     window.removeEventListener("resize", this.resize);
     this.hooks.clear();
     this.audio.dispose();

@@ -4,7 +4,7 @@
  */
 import maplibregl from "maplibre-gl";
 import { convertFilter } from "@maplibre/maplibre-gl-style-spec";
-import { createRoofPainter, ROOFS_LAYER, ROOFS_SOURCE } from "./roofs";
+import { createRoofPainter, FLYING_ROOFS, ROOFS_LAYER, ROOFS_SOURCE, type RoofPainter } from "./roofs";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { composeWorlds, createDrone, type Drone } from "@fpvdronejs/core";
 import {
@@ -24,6 +24,7 @@ import { weatherWind, withWind, type WeatherOptions } from "@fpvdronejs/core/win
 import type { Settings } from "../app/store";
 import { createPilotInput, type PilotInput } from "../game/input";
 import { GAME_EFFECTS } from "../game/effects";
+import { createPerfMeter } from "../game/perf";
 
 /**
  * Map looks, all free without an account: Esri World Imagery for satellite (with OpenFreeMap's buildings on top,
@@ -173,25 +174,8 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   }));
 }
 
-/** Current wind at a place from Open-Meteo (free for non-commercial use). */
-export async function liveWind(lng: number, lat: number): Promise<WeatherOptions | null> {
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const c = (
-      (await res.json()) as { current: { wind_speed_10m: number; wind_direction_10m: number; wind_gusts_10m: number } }
-    ).current;
-    return {
-      speed: c.wind_speed_10m,
-      from: c.wind_direction_10m,
-      gust: Math.max(0, c.wind_gusts_10m - c.wind_speed_10m),
-      turbulence: c.wind_speed_10m > 8 ? "moderate" : "light",
-    };
-  } catch {
-    return null;
-  }
-}
+import { liveWind } from "./weather";
+export { liveWind };
 
 /** The map, shown full screen. Created once and reused for picking and flying. */
 export function createWorldMap(
@@ -224,14 +208,19 @@ export function createWorldMap(
     enableTerrain(map);
   });
   // Roof colours from the imagery (does nothing on the other looks).
-  createRoofPainter(map, satelliteImagery().tiles[0]!);
+  painters.set(map, createRoofPainter(map, satelliteImagery().tiles[0]!));
   return map;
 }
 
-/** Real terrain (and a sky) on a map: call after each style load. */
+const painters = new WeakMap<maplibregl.Map, RoofPainter>();
+
+/**
+ * Real terrain (and a sky) on a map: call after each style load. Drawn from the same zoom-14 tiles the physics
+ * uses, so what you see is what you hit, and half the terrain detail of zoom 15 to draw.
+ */
 export function enableTerrain(map: maplibregl.Map) {
   if (!map.getSource("dem")) {
-    map.addSource("dem", { type: "raster-dem", tiles: [DEM_URL], tileSize: 256, maxzoom: 15, encoding: "terrarium" });
+    map.addSource("dem", { type: "raster-dem", tiles: [DEM_URL], tileSize: 256, maxzoom: 14, encoding: "terrarium" });
   }
   map.setTerrain({ source: "dem", exaggeration: 1 });
   map.setSky?.({
@@ -243,7 +232,11 @@ export function enableTerrain(map: maplibregl.Map) {
 }
 
 /** Roof colours for any satellite map. */
-export const paintRoofs = (map: maplibregl.Map) => createRoofPainter(map, satelliteImagery().tiles[0]!);
+export const paintRoofs = (map: maplibregl.Map) => {
+  const p = createRoofPainter(map, satelliteImagery().tiles[0]!);
+  painters.set(map, p);
+  return p;
+};
 
 /** Style layers that hold 3D buildings, if the style has any. */
 function buildingLayers(map: maplibregl.Map): string[] {
@@ -254,9 +247,9 @@ function buildingLayers(map: maplibregl.Map): string[] {
 }
 
 /**
- * Draw 3D buildings only within `radius` metres of a point, and hide labels while flying: the two biggest costs
- * when skimming a city at low altitude (labels are re-placed every frame as the camera moves). Returns an update
- * function to call with the drone's position, and a restore function.
+ * Lighten the map for flying: every 3D building within `radius` metres, only tall ones (20 m+) out to 2.5× that,
+ * roof caps only close by, and labels hidden (they're re-placed every frame as the camera moves). Returns an
+ * update function to call with the drone's position, and a restore function.
  */
 export function lightenMap(map: maplibregl.Map, radius: number | null) {
   const layers = map.getStyle()?.layers ?? [];
@@ -282,7 +275,10 @@ export function lightenMap(map: maplibregl.Map, radius: number | null) {
       if (Math.hypot(dx, dy) < radius / 4) return;
     }
     centre = [lng, lat];
-    const near = ["<", ["distance", { type: "Point", coordinates: centre }], radius];
+    // Every building nearby; further out (to 2.5× the distance) only tall ones, which make the skyline.
+    const distance = ["distance", { type: "Point", coordinates: centre }];
+    const height = ["coalesce", ["get", "render_height"], ["get", "height"], 0];
+    const near = ["any", ["<", distance, radius], ["all", ["<", distance, radius * 2.5], [">=", height, 20]]];
     try {
       for (const e of extrusions)
         map.setFilter(e.id, (e.expression ? ["all", e.expression, near] : near) as maplibregl.FilterSpecification);
@@ -293,9 +289,13 @@ export function lightenMap(map: maplibregl.Map, radius: number | null) {
       for (const e of extrusions) map.setFilter(e.id, e.filter ?? null);
     }
   };
+  // Roof caps only close by while flying.
+  const painter = painters.get(map);
+  painter?.setRange(FLYING_ROOFS.radius, FLYING_ROOFS.max);
   const restore = () => {
     for (const e of extrusions) if (map.getLayer(e.id)) map.setFilter(e.id, e.filter ?? null);
     for (const id of symbols) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+    painter?.setRange();
   };
   return { update, restore };
 }
@@ -358,6 +358,7 @@ export async function flyAt(
   const views = ["fpv", "chase", "los"] as const;
   const flight = attachMapLibre(drone, map, { frame, view: settings.view === "los" ? "los" : settings.view });
   const osd: Osd = createOsd(host);
+  const perf = createPerfMeter(host);
   const audio: MotorAudio = createMotorAudio(drone, { volume: settings.sound });
   if (settings.sound > 0) void audio.start().catch(() => undefined);
   let last = 0;
@@ -370,16 +371,21 @@ export async function flyAt(
     frame(now) {
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
+      perf.begin("physics");
       drone.step(dt);
+      perf.end("physics");
       const r = Boolean(drone.lastInputFrame.switches.reset);
       if (r && !resetWas) drone.reset();
       resetWas = r;
+      perf.begin("camera");
       flight.update();
       const [lng, lat] = flight.geoPosition();
       lighter.update(lng, lat);
+      perf.end("camera");
       layer.setDroneVisible(flight.view !== "fpv");
       audio.update();
       if (settings.osd) osd.update(drone.state, {});
+      perf.frame(now);
     },
     cycleView() {
       flight.setView(views[(views.indexOf(flight.view as (typeof views)[number]) + 1) % views.length]!);
@@ -393,6 +399,7 @@ export async function flyAt(
       solid.dispose();
       if (map.getLayer(layer.id)) map.removeLayer(layer.id);
       osd.dispose();
+      perf.dispose();
       audio.dispose();
       pilot.dispose();
       drone.dispose();

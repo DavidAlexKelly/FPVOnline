@@ -1,6 +1,6 @@
 /** Builds the 3D scene for a map layout: clean low-poly, instanced so even busy maps are a handful of draw calls. */
 import * as THREE from "three";
-import { createGateMesh } from "@fpvdronejs/core/three";
+import { createGateMesh, mergeStatic } from "@fpvdronejs/core/three";
 import { resolveCourse, type Course } from "@fpvdronejs/core/race";
 import { createRandom } from "@fpvdronejs/core";
 import { isUpright, type MapLayout, type Prop } from "./layout";
@@ -353,7 +353,8 @@ export function buildMapScene(layout: MapLayout, course?: Course, scene?: THREE.
   const root = new THREE.Group();
   root.name = `map:${layout.id}`;
   const sky = layout.sky;
-  root.add(skyDome(sky.top, sky.horizon, sky.ground));
+  const skyMesh = skyDome(sky.top, sky.horizon, sky.ground);
+  root.add(skyMesh);
   if (scene) {
     scene.fog = new THREE.Fog(sky.horizon, sky.fog[0], sky.fog[1]);
     scene.background = new THREE.Color(sky.horizon);
@@ -370,7 +371,8 @@ export function buildMapScene(layout: MapLayout, course?: Course, scene?: THREE.
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
   root.add(sun, sun.target);
-  root.add(groundMesh(layout));
+  const groundMeshRef = groundMesh(layout);
+  root.add(groundMeshRef);
 
   const inst = new Instancer();
   const random = createRandom(layout.id.length * 31 + 1);
@@ -394,9 +396,14 @@ export function buildMapScene(layout: MapLayout, course?: Course, scene?: THREE.
         }
       }
       root.add(mesh);
+      // Legs never change when the gate lights up: move them out to be merged with the scenery.
+      mesh.updateMatrixWorld(true);
+      for (const leg of mesh.children.filter((c) => (c as THREE.Mesh).isMesh && c.name === "")) root.attach(leg);
       gates.push(mesh);
     }
   }
+  // Static scenery that looks the same is drawn as one mesh per look (gates, sky and ground stay separate).
+  mergeStatic(root, { byLook: true, keep: (o) => o.name.startsWith("gate:") || o === skyMesh || o === groundMeshRef });
 
   return {
     root,

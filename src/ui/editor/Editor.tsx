@@ -7,6 +7,7 @@ import { checkCourse, type CourseIssue } from "@fpvdronejs/core/race";
 import { go } from "../../app/route";
 import { buildTrackWorld, LIMITS, trackLayout } from "../../tracks";
 import { loadTrack, saveDraft, saveWorld, type LoadedTrack } from "../../tracks/client";
+import { prepareTrackSession } from "../../game/trackSession";
 import {
   TrackEditor,
   obstaclePalette,
@@ -34,7 +35,13 @@ const TUTORIAL_KEY = "fpvonline.editorTutorial";
 export function Editor({ id }: { id: string }) {
   const [loaded, setLoaded] = useState<LoadedTrack | null | undefined>(undefined);
   useEffect(() => {
-    void loadTrack(id).then(setLoaded, () => setLoaded(null));
+    void loadTrack(id).then(
+      async (t) => {
+        await prepareTrackSession(t);
+        setLoaded(t);
+      },
+      () => setLoaded(null),
+    );
   }, [id]);
   if (loaded === undefined) return <div className="loading">Loading track…</div>;
   if (!loaded || loaded.source !== "draft")
